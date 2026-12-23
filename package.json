@@ -5,14 +5,18 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && tsc --noEmit -p tsconfig.api.json && vite build",
     "preview": "vite preview",
-    "icons": "python3 scripts/generate_icons.py"
+    "icons": "python3 scripts/generate_icons.py",
+    "generate-vapid": "node scripts/generate-vapid.mjs"
   },
   "dependencies": {
-    "@supabase/supabase-js": "2.121.0"
+    "@supabase/supabase-js": "2.121.0",
+    "web-push": "4.0.0"
   },
   "devDependencies": {
+    "@types/node": "22.19.1",
+    "@types/web-push": "3.6.4",
     "typescript": "5.9.3",
     "vite": "8.4.5"
   }
