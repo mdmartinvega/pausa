@@ -1,0 +1,508 @@
+@font-face {
+  font-family: "Noto Serif";
+  src: url("/fonts/NotoSerif-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Noto Serif";
+  src: url("/fonts/NotoSerif-Italic.ttf") format("truetype");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Noto Serif";
+  src: url("/fonts/NotoSerif-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Inter;
+  src: url("/fonts/Inter-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Inter;
+  src: url("/fonts/Inter-SemiBold.ttf") format("truetype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Inter;
+  src: url("/fonts/Inter-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --cream: #f6f0e6;
+  --paper: #fbf7f0;
+  --ink: #2c241c;
+  --muted: #6f6256;
+  --line: #e4d8c6;
+  --terracotta: #b85c42;
+  --terracotta-deep: #8f4330;
+  --sage: #6d7c62;
+  --sage-soft: #dfe6d6;
+  --sand: #c4a882;
+  --shadow: 0 18px 40px rgba(80, 56, 32, 0.08);
+  --serif: "Noto Serif", "Iowan Old Style", Palatino, Georgia, serif;
+  --sans: Inter, "Segoe UI", system-ui, sans-serif;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background:
+    radial-gradient(1200px 500px at 10% -10%, rgba(196, 168, 130, 0.22), transparent 55%),
+    radial-gradient(900px 420px at 110% 8%, rgba(109, 124, 98, 0.12), transparent 50%),
+    var(--cream);
+  color: var(--ink);
+  font-family: var(--sans);
+}
+
+body {
+  padding: calc(18px + var(--safe-top)) calc(16px + var(--safe-right)) calc(28px + var(--safe-bottom))
+    calc(16px + var(--safe-left));
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+#app {
+  width: min(720px, 100%);
+  margin: 0 auto;
+}
+
+.shell {
+  display: grid;
+  gap: 22px;
+}
+
+.topbar {
+  display: grid;
+  gap: 8px;
+}
+
+.auth-slot {
+  margin-top: 6px;
+}
+
+.brand {
+  font-family: var(--serif);
+  font-size: 1.05rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--terracotta-deep);
+}
+
+.date {
+  margin: 10px 0 6px;
+  font-family: var(--serif);
+  font-size: clamp(1.8rem, 5vw, 2.6rem);
+  line-height: 1.15;
+  font-weight: 400;
+}
+
+.motto {
+  margin: 0;
+  font-family: var(--serif);
+  font-style: italic;
+  color: var(--muted);
+  font-size: 1.15rem;
+}
+
+.sync-toggle,
+.ghost,
+.primary,
+.soft,
+.danger,
+.chip,
+.preset,
+.icon-btn {
+  border: 0;
+  border-radius: 999px;
+  transition: transform 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.sync-toggle,
+.ghost,
+.soft,
+.chip,
+.preset,
+.icon-btn {
+  background: transparent;
+  color: var(--ink);
+}
+
+.sync-toggle {
+  padding: 8px 12px;
+  color: var(--muted);
+  font-size: 0.88rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.card {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  padding: 22px 20px;
+  box-shadow: var(--shadow);
+}
+
+.kicker {
+  margin: 0 0 12px;
+  letter-spacing: 0.14em;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--terracotta);
+}
+
+.gesture-text {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: clamp(1.45rem, 4.4vw, 2rem);
+  line-height: 1.35;
+}
+
+.subtext,
+.section-copy,
+.muted,
+.empty,
+.footer,
+.install p,
+.notice p {
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.subtext {
+  margin: 14px 0 0;
+}
+
+.actions,
+.row,
+.chips,
+.presets,
+.journal-actions,
+.auth-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.actions {
+  margin-top: 22px;
+}
+
+.primary {
+  background: var(--terracotta);
+  color: #fffaf4;
+  padding: 12px 18px;
+  font-weight: 600;
+}
+
+.primary:hover {
+  background: var(--terracotta-deep);
+}
+
+.soft {
+  background: var(--sage-soft);
+  color: #31402c;
+  padding: 12px 16px;
+}
+
+.ghost {
+  border: 1px solid var(--line);
+  padding: 12px 16px;
+  background: #fff;
+}
+
+.danger {
+  background: #f3e1db;
+  color: var(--terracotta-deep);
+  padding: 8px 12px;
+}
+
+.section h2,
+.card h2,
+.overlay h2 {
+  margin: 0 0 10px;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 1.7rem;
+}
+
+.section-copy {
+  margin: 0 0 16px;
+}
+
+.saturado {
+  width: 100%;
+  margin-bottom: 16px;
+  padding: 14px 18px;
+  font-size: 1rem;
+}
+
+.empty {
+  margin: 0 0 12px;
+}
+
+.presets {
+  margin-bottom: 16px;
+}
+
+.preset,
+.chip {
+  border: 1px solid var(--line);
+  background: #fff;
+  padding: 9px 12px;
+}
+
+.chip.active,
+.preset:hover,
+.chip:hover {
+  border-color: var(--terracotta);
+  color: var(--terracotta-deep);
+}
+
+.form-grid {
+  display: grid;
+  gap: 10px;
+}
+
+label {
+  display: grid;
+  gap: 6px;
+  font-size: 0.92rem;
+  color: var(--muted);
+}
+
+input,
+textarea {
+  width: 100%;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+  border-radius: 16px;
+  padding: 12px 14px;
+}
+
+textarea {
+  min-height: 88px;
+  resize: vertical;
+}
+
+.pause-list,
+.journal-list {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.pause-item,
+.journal-item {
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 14px;
+  background: #fff;
+}
+
+.pause-item {
+  display: grid;
+  gap: 10px;
+}
+
+.pause-time {
+  font-family: var(--serif);
+  font-size: 1.2rem;
+}
+
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.switch input {
+  width: 18px;
+  height: 18px;
+}
+
+.notice,
+.install,
+.banner,
+.auth-panel,
+.feeling-panel {
+  border-radius: 22px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  background: #fffaf3;
+}
+
+.banner {
+  background: #f4e4d8;
+  border-color: #e4c3b0;
+}
+
+.install {
+  display: grid;
+  gap: 10px;
+}
+
+.install-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+}
+
+.icon-btn {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+
+.journal-meta {
+  margin: 0 0 8px;
+  color: var(--sage);
+  font-size: 0.9rem;
+}
+
+.journal-item p {
+  margin: 0 0 8px;
+}
+
+.feeling-line {
+  font-family: var(--serif);
+  font-style: italic;
+}
+
+.footer {
+  text-align: center;
+  padding: 8px 8px 18px;
+  font-family: var(--serif);
+  font-style: italic;
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(44, 36, 28, 0.42);
+  display: grid;
+  place-items: center;
+  padding: calc(18px + var(--safe-top)) calc(16px + var(--safe-right)) calc(18px + var(--safe-bottom))
+    calc(16px + var(--safe-left));
+  z-index: 20;
+}
+
+.breath-card {
+  width: min(420px, 100%);
+  background: var(--paper);
+  border-radius: 32px;
+  padding: 28px 22px 22px;
+  text-align: center;
+  box-shadow: var(--shadow);
+}
+
+.breath-circle {
+  width: 180px;
+  height: 180px;
+  margin: 18px auto;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #f3d7c8, #d7e0cc 70%);
+  display: grid;
+  place-items: center;
+  transform: scale(0.78);
+  transition: transform 4s ease-in-out;
+}
+
+.breath-circle.inhale {
+  transform: scale(1.08);
+}
+
+.breath-circle.hold {
+  transform: scale(1.08);
+  transition-duration: 0.4s;
+}
+
+.breath-circle.exhale {
+  transform: scale(0.78);
+}
+
+.phase {
+  font-family: var(--serif);
+  font-size: 1.5rem;
+}
+
+.timer {
+  color: var(--muted);
+  margin: 0 0 16px;
+}
+
+.auth-panel {
+  display: grid;
+  gap: 10px;
+}
+
+.auth-status {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.hidden {
+  display: none !important;
+}
+
+@media (min-width: 720px) {
+  body {
+    padding-top: calc(32px + var(--safe-top));
+  }
+
+  .card {
+    padding: 28px;
+  }
+
+  .form-grid.two {
+    grid-template-columns: 140px 1fr auto;
+    align-items: end;
+  }
+
+  .pause-item {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+}
