@@ -1,0 +1,455 @@
+@font-face {
+  font-family: "Fraunces";
+  src: url("/fonts/fraunces-latin.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Fraunces";
+  src: url("/fonts/fraunces-latin-italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Source Sans 3";
+  src: url("/fonts/source-sans-3-latin.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Source Sans 3";
+  src: url("/fonts/source-sans-3-latin-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --paper: #f4eee4;
+  --paper-deep: #ebe3d4;
+  --card: #fffaf3;
+  --ink: #2c261f;
+  --ink-soft: #5c5348;
+  --line: #e2d5c3;
+  --terracotta: #b85c40;
+  --terracotta-deep: #8f4530;
+  --sage: #6d8068;
+  --sage-deep: #51624e;
+  --sand: #d6ba96;
+  --shadow: 0 18px 40px rgba(74, 54, 38, 0.08);
+  --radius: 22px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background:
+    radial-gradient(900px 420px at 8% -8%, rgba(184, 92, 64, 0.09), transparent 52%),
+    radial-gradient(800px 380px at 100% 0%, rgba(109, 128, 104, 0.12), transparent 48%),
+    var(--paper);
+  color: var(--ink);
+  font-family: "Source Sans 3", "Segoe UI", sans-serif;
+  font-size: 17px;
+  line-height: 1.5;
+}
+
+body {
+  padding:
+    calc(18px + var(--safe-top))
+    calc(18px + var(--safe-right))
+    calc(28px + var(--safe-bottom))
+    calc(18px + var(--safe-left));
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+#app {
+  width: min(720px, 100%);
+  margin: 0 auto;
+}
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: flex-start;
+  margin-bottom: 22px;
+}
+
+.brand {
+  font-family: Fraunces, Georgia, serif;
+  font-size: 1.7rem;
+  letter-spacing: 0.01em;
+}
+
+.date {
+  margin: 4px 0 0;
+  color: var(--ink-soft);
+}
+
+.motto {
+  margin: 6px 0 0;
+  font-family: Fraunces, Georgia, serif;
+  font-style: italic;
+  color: var(--terracotta-deep);
+}
+
+.sync-link,
+.text-btn,
+.icon-btn {
+  background: none;
+  border: 0;
+  color: var(--sage-deep);
+  padding: 0;
+}
+
+.sync-link {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+
+.card,
+.section,
+.sheet,
+.banner,
+.toast {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.card {
+  padding: 22px 20px 20px;
+}
+
+.kicker {
+  margin: 0 0 12px;
+  letter-spacing: 0.14em;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--terracotta);
+}
+
+.gesture-text {
+  margin: 0;
+  font-family: Fraunces, Georgia, serif;
+  font-size: clamp(1.45rem, 4.4vw, 2rem);
+  line-height: 1.28;
+}
+
+.subtext {
+  margin: 14px 0 0;
+  color: var(--ink-soft);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.btn {
+  border: 0;
+  border-radius: 999px;
+  padding: 11px 16px;
+  background: var(--paper-deep);
+  color: var(--ink);
+}
+
+.btn-primary {
+  background: var(--terracotta);
+  color: #fffaf3;
+}
+
+.btn-sage {
+  background: var(--sage);
+  color: #fffaf3;
+}
+
+.btn-ghost {
+  background: transparent;
+  border: 1px solid var(--line);
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.section {
+  margin-top: 18px;
+  padding: 20px;
+}
+
+.section h2,
+.sheet h2 {
+  margin: 0 0 8px;
+  font-family: Fraunces, Georgia, serif;
+  font-weight: 400;
+  font-size: 1.45rem;
+}
+
+.section p,
+.muted {
+  color: var(--ink-soft);
+}
+
+.stack {
+  display: grid;
+  gap: 10px;
+}
+
+.preset-row,
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip,
+.preset {
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 999px;
+  padding: 8px 12px;
+}
+
+.chip.is-on,
+.preset:hover,
+.chip:hover {
+  border-color: var(--terracotta);
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: 120px 1fr auto;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+label {
+  display: grid;
+  gap: 4px;
+  font-size: 0.92rem;
+  color: var(--ink-soft);
+}
+
+input,
+textarea {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 10px 12px;
+  background: #fff;
+  color: var(--ink);
+}
+
+.pause-item,
+.journal-item {
+  display: grid;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+
+.pause-item:first-child,
+.journal-item:first-child {
+  border-top: 0;
+}
+
+.pause-head,
+.journal-head,
+.row-between {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+}
+
+.pause-time {
+  font-family: Fraunces, Georgia, serif;
+  font-size: 1.2rem;
+}
+
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.switch input {
+  width: 18px;
+  height: 18px;
+}
+
+.journal-meta {
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+}
+
+.feeling {
+  margin: 0;
+}
+
+.footer {
+  margin: 26px 0 8px;
+  text-align: center;
+  color: var(--ink-soft);
+  font-family: Fraunces, Georgia, serif;
+  font-style: italic;
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(44, 38, 31, 0.38);
+  display: grid;
+  place-items: end center;
+  padding:
+    calc(16px + var(--safe-top))
+    calc(16px + var(--safe-right))
+    calc(16px + var(--safe-bottom))
+    calc(16px + var(--safe-left));
+  z-index: 40;
+}
+
+.sheet {
+  width: min(560px, 100%);
+  padding: 20px;
+  max-height: min(88vh, 760px);
+  overflow: auto;
+}
+
+.breath-stage {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  padding: 10px 0 6px;
+}
+
+.breath-circle {
+  width: 168px;
+  height: 168px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #f3d2c2, #d08970 58%, #b85c40);
+  display: grid;
+  place-items: center;
+  color: #3b241c;
+  font-family: Fraunces, Georgia, serif;
+  font-size: 1.35rem;
+  transition: transform 4s ease-in-out;
+  transform: scale(0.78);
+}
+
+.breath-circle.inhale {
+  transform: scale(1.08);
+}
+
+.breath-circle.hold {
+  transform: scale(1.08);
+  transition-duration: 0.4s;
+}
+
+.breath-circle.exhale {
+  transform: scale(0.78);
+}
+
+.breath-phase {
+  font-family: Fraunces, Georgia, serif;
+  font-size: 1.45rem;
+  color: var(--ink);
+}
+
+.timer {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+}
+
+.banner,
+.toast,
+.install {
+  position: fixed;
+  left: calc(16px + var(--safe-left));
+  right: calc(16px + var(--safe-right));
+  z-index: 30;
+  padding: 14px 16px;
+}
+
+body.has-install {
+  padding-bottom: calc(196px + var(--safe-bottom));
+}
+
+.install {
+  bottom: calc(16px + var(--safe-bottom));
+}
+
+.banner {
+  top: calc(12px + var(--safe-top));
+}
+
+.toast {
+  bottom: calc(16px + var(--safe-bottom));
+  pointer-events: none;
+}
+
+body.has-install .toast {
+  bottom: calc(196px + var(--safe-bottom));
+}
+
+.install p,
+.banner p,
+.toast p {
+  margin: 0 0 10px;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.confirm {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+@media (min-width: 720px) {
+  .overlay {
+    place-items: center;
+  }
+}
+
+@media (max-width: 640px) {
+  .form-row {
+    grid-template-columns: 1fr;
+  }
+
+  .topbar {
+    flex-direction: column;
+  }
+}
