@@ -21,7 +21,7 @@ La app abre en `http://localhost:5173` y funciona aunque no existan variables de
 
 Ese archivo crea `public.journal_entries` y `public.breathing_pauses`, activa RLS y deja políticas para que cada persona vea solo sus filas.
 
-En **Authentication → URL Configuration**, añade la URL de Vercel (y `http://localhost:5173` si pruebas en local) como Site URL y Redirect URL. Así funcionan el acceso con correo y el enlace mágico.
+En **Authentication → URL Configuration**, pon la URL de Vercel como Site URL y añade esa misma URL (y `http://localhost:5173` si pruebas en local) en Redirect URLs. Así funcionan el acceso con correo, la confirmación de cuenta y el enlace mágico.
 
 ### 2. Importar `mdmartinvega/pausa` en Vercel
 
@@ -46,7 +46,7 @@ Copia [`.env.example`](.env.example) a `.env.local` para desarrollo. Vuelve a de
 
 - Gesto diario determinista, diario editable y pausas con alarma suave (Web Audio API y notificaciones opcionales).
 - Guía de respiración de un minuto.
-- Modo local con `localStorage` y sincronización opcional con Supabase Auth.
+- Modo local con `localStorage` y sincronización opcional con Supabase Auth: entrar, crear cuenta o enlace mágico.
 - Manifest, iconos, service worker y aviso de instalación para Android e iOS.
 
 ## Scripts

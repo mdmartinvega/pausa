@@ -1,5 +1,14 @@
 import { FEELING_CHIPS, GESTURES, type Gesture } from "./data/gestures";
 import { playBreathCue, playSoftChime, unlockAudio } from "./lib/audio";
+import {
+  authRedirectTo,
+  clearAuthCallbackFromUrl,
+  friendlyAuthError,
+  isValidEmail,
+  readAuthCallback,
+  type AuthMode,
+  type AuthNoticeKind,
+} from "./lib/auth";
 import { formatHeaderDate, formatJournalDate, hashString, localHHMM, localISODate } from "./lib/dates";
 import { createId } from "./lib/ids";
 import {
@@ -57,9 +66,12 @@ interface AppState {
   soundEnabled: boolean;
   alarmBanner: string | null;
   authOpen: boolean;
+  authMode: AuthMode;
   authEmail: string;
   authPassword: string;
   authMessage: string;
+  authNoticeKind: AuthNoticeKind;
+  authBusy: boolean;
   userEmail: string | null;
   userId: string | null;
   syncMessage: string;
@@ -116,26 +128,6 @@ function isIosSafari(): boolean {
   const webkit = /WebKit/.test(ua);
   const crios = /CriOS|FxiOS|EdgiOS/.test(ua);
   return iOS && webkit && !crios;
-}
-
-function friendlyAuthError(message: string): string {
-  const text = message.toLowerCase();
-  if (text.includes("failed to fetch") || text.includes("network") || text.includes("load failed")) {
-    return "No se pudo conectar ahora. Tus datos siguen guardados en este dispositivo.";
-  }
-  if (text.includes("invalid login") || text.includes("invalid credentials")) {
-    return "Correo o contraseña incorrectos.";
-  }
-  if (text.includes("already registered") || text.includes("already been registered")) {
-    return "Esa cuenta ya existe. Prueba a entrar.";
-  }
-  if (text.includes("email not confirmed")) {
-    return "Confirma tu correo antes de entrar.";
-  }
-  if (text.includes("password")) {
-    return "Revisa la contraseña e inténtalo de nuevo.";
-  }
-  return "No se pudo completar el acceso. Inténtalo de nuevo en un momento.";
 }
 
 function escapeHtml(value: string): string {
@@ -375,6 +367,33 @@ function renderInstall(): string {
   return "";
 }
 
+function authModeCopy(mode: AuthMode): { intro: string; submit: string; busy: string } {
+  if (mode === "signup") {
+    return {
+      intro: "Crea tu cuenta con correo y contraseña. Te enviaremos un mensaje para confirmarla.",
+      submit: "Crear cuenta",
+      busy: "Creando cuenta…",
+    };
+  }
+  if (mode === "magic") {
+    return {
+      intro: "Sin contraseña. Te enviaremos un enlace mágico al correo para entrar.",
+      submit: "Enviar enlace mágico",
+      busy: "Enviando enlace…",
+    };
+  }
+  return {
+    intro: "Entra con tu correo y contraseña. Si aún no tienes cuenta, créala o usa el enlace mágico.",
+    submit: "Entrar",
+    busy: "Entrando…",
+  };
+}
+
+function renderAuthFeedback(): string {
+  if (!state.authMessage) return "";
+  return `<p class="auth-feedback ${state.authNoticeKind}" role="status">${escapeHtml(state.authMessage)}</p>`;
+}
+
 function renderAuth(): string {
   if (!isSupabaseConfigured()) {
     return `<p class="auth-status">Tus datos se guardan en este dispositivo. Cuando conectes Supabase, podrás sincronizarlos con tu cuenta.</p>`;
@@ -390,8 +409,9 @@ function renderAuth(): string {
     return `
       ${toggle}
       <div class="auth-panel">
-        <p class="auth-status">Sesión iniciada. El diario y las pausas se sincronizan entre dispositivos.</p>
-        <p class="auth-status">${escapeHtml(state.syncMessage)}</p>
+        <p class="auth-copy">Sesión iniciada. El diario y las pausas se sincronizan entre dispositivos.</p>
+        ${state.syncMessage ? `<p class="auth-feedback info" role="status">${escapeHtml(state.syncMessage)}</p>` : ""}
+        ${renderAuthFeedback()}
         <div class="auth-actions">
           <button class="soft" data-action="sync-now">Sincronizar ahora</button>
           <button class="ghost" data-action="sign-out">Cerrar sesión</button>
@@ -400,22 +420,30 @@ function renderAuth(): string {
     `;
   }
 
+  const copy = authModeCopy(state.authMode);
+  const passwordField =
+    state.authMode === "magic"
+      ? ""
+      : `<label>Contraseña
+        <input type="password" name="password" autocomplete="${state.authMode === "signup" ? "new-password" : "current-password"}" value="${escapeHtml(state.authPassword)}" ${state.authBusy ? "disabled" : ""} />
+      </label>`;
+
   return `
     ${toggle}
-    <form class="auth-panel" data-form="auth">
+    <form class="auth-panel" data-form="auth" novalidate>
       <p class="auth-status">Opcional. Sin cuenta, Pausa funciona igual en este dispositivo.</p>
-      <label>Correo
-        <input type="email" name="email" autocomplete="email" value="${escapeHtml(state.authEmail)}" required />
-      </label>
-      <label>Contraseña
-        <input type="password" name="password" autocomplete="current-password" value="${escapeHtml(state.authPassword)}" />
-      </label>
-      <div class="auth-actions">
-        <button class="primary" type="submit" data-auth="signin">Entrar</button>
-        <button class="soft" type="button" data-action="sign-up">Crear cuenta</button>
-        <button class="ghost" type="button" data-action="magic-link">Enviar enlace mágico</button>
+      <div class="auth-tabs" role="tablist" aria-label="Cómo acceder">
+        <button class="auth-tab ${state.authMode === "signin" ? "active" : ""}" type="button" role="tab" aria-selected="${state.authMode === "signin"}" data-action="auth-mode" data-mode="signin" ${state.authBusy ? "disabled" : ""}>Entrar</button>
+        <button class="auth-tab ${state.authMode === "signup" ? "active" : ""}" type="button" role="tab" aria-selected="${state.authMode === "signup"}" data-action="auth-mode" data-mode="signup" ${state.authBusy ? "disabled" : ""}>Crear cuenta</button>
+        <button class="auth-tab ${state.authMode === "magic" ? "active" : ""}" type="button" role="tab" aria-selected="${state.authMode === "magic"}" data-action="auth-mode" data-mode="magic" ${state.authBusy ? "disabled" : ""}>Enlace mágico</button>
       </div>
-      <p class="auth-status">${escapeHtml(state.authMessage)}</p>
+      <p class="auth-copy">${copy.intro}</p>
+      <label>Correo
+        <input type="email" name="email" autocomplete="email" inputmode="email" value="${escapeHtml(state.authEmail)}" ${state.authBusy ? "disabled" : ""} />
+      </label>
+      ${passwordField}
+      <button class="primary auth-submit" type="submit" ${state.authBusy ? "disabled" : ""}>${state.authBusy ? copy.busy : copy.submit}</button>
+      ${renderAuthFeedback()}
     </form>
   `;
 }
@@ -650,46 +678,159 @@ function addPause(time: string, label: string): void {
   void pushPause(pause);
 }
 
-async function handleAuth(mode: "signin" | "signup" | "magic"): Promise<void> {
+function setAuthNotice(message: string, kind: AuthNoticeKind): void {
+  state.authMessage = message;
+  state.authNoticeKind = kind;
+}
+
+async function handleAuth(): Promise<void> {
   const supabase = getSupabase();
-  if (!supabase) return;
+  if (!supabase) {
+    setAuthNotice("La sincronización no está disponible ahora. Tus datos siguen en este dispositivo.", "error");
+    render();
+    return;
+  }
+  if (state.authBusy) return;
+
   readAuthFields();
   const email = state.authEmail.trim();
+  const mode = state.authMode;
+
   if (!email) {
-    state.authMessage = "Escribe tu correo para continuar.";
+    setAuthNotice("Escribe tu correo para continuar.", "error");
+    render();
+    return;
+  }
+  if (!isValidEmail(email)) {
+    setAuthNotice("Ese correo no es válido. Revísalo e inténtalo de nuevo.", "error");
     render();
     return;
   }
 
-  if (mode === "magic") {
-    const { error } = await supabase.auth.signInWithOtp({
-      email,
-      options: { emailRedirectTo: window.location.origin },
-    });
-    state.authMessage = error ? friendlyAuthError(error.message) : "Revisa tu correo: te enviamos un enlace para entrar.";
+  if (mode !== "magic") {
+    if (!state.authPassword) {
+      setAuthNotice(
+        mode === "signup" ? "Elige una contraseña de al menos 6 caracteres." : "Escribe tu contraseña, o usa el enlace mágico.",
+        "error",
+      );
+      render();
+      return;
+    }
+    if (mode === "signup" && state.authPassword.length < 6) {
+      setAuthNotice("La contraseña debe tener al menos 6 caracteres.", "error");
+      render();
+      return;
+    }
+  }
+
+  state.authBusy = true;
+  setAuthNotice(
+    mode === "magic" ? "Enviando el enlace mágico…" : mode === "signup" ? "Creando tu cuenta…" : "Entrando…",
+    "info",
+  );
+  render();
+
+  try {
+    if (mode === "magic") {
+      const { error } = await supabase.auth.signInWithOtp({
+        email,
+        options: { emailRedirectTo: authRedirectTo() },
+      });
+      if (error) {
+        setAuthNotice(friendlyAuthError(error), "error");
+        return;
+      }
+      setAuthNotice(
+        `Te enviamos un enlace mágico a ${email}. Ábrelo en este mismo navegador para entrar. Si no lo ves, revisa también spam.`,
+        "success",
+      );
+      return;
+    }
+
+    if (mode === "signup") {
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password: state.authPassword,
+        options: { emailRedirectTo: authRedirectTo() },
+      });
+      if (error) {
+        setAuthNotice(friendlyAuthError(error), "error");
+        return;
+      }
+      if (data.session) {
+        setAuthNotice("Cuenta creada. Ya has entrado.", "success");
+        await hydrateSession();
+        return;
+      }
+      setAuthNotice(
+        `Cuenta creada. Revisa ${email} y confirma el enlace para entrar. Si no lo ves, mira también en spam.`,
+        "success",
+      );
+      return;
+    }
+
+    const { error } = await supabase.auth.signInWithPassword({ email, password: state.authPassword });
+    if (error) {
+      setAuthNotice(friendlyAuthError(error), "error");
+      return;
+    }
+    setAuthNotice("Has entrado. El diario y las pausas se sincronizan con tu cuenta.", "success");
+    await hydrateSession();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "failed to fetch";
+    setAuthNotice(friendlyAuthError(message), "error");
+  } finally {
+    state.authBusy = false;
+    render();
+  }
+}
+
+async function completeAuthCallback(): Promise<void> {
+  const supabase = getSupabase();
+  const callback = readAuthCallback();
+  if (!callback.pending && !callback.error) return;
+
+  state.authOpen = true;
+  if (callback.error) {
+    setAuthNotice(friendlyAuthError(callback.error), "error");
+    clearAuthCallbackFromUrl();
     render();
     return;
   }
 
-  if (!state.authPassword) {
-    state.authMessage = "Escribe tu contraseña, o usa el enlace mágico.";
+  setAuthNotice("Completando el acceso desde tu correo…", "info");
+  render();
+
+  try {
+    if (supabase && callback.tokenHash && callback.otpType) {
+      const { error } = await supabase.auth.verifyOtp({
+        token_hash: callback.tokenHash,
+        type: callback.otpType as "signup" | "invite" | "magiclink" | "recovery" | "email_change" | "email",
+      });
+      if (error) {
+        setAuthNotice(friendlyAuthError(error), "error");
+        clearAuthCallbackFromUrl();
+        render();
+        return;
+      }
+    }
+
+    await hydrateSession();
+    if (state.userId) {
+      setAuthNotice("Has entrado desde el correo. El diario y las pausas ya se sincronizan.", "success");
+    } else {
+      setAuthNotice(
+        "No se pudo completar el acceso desde el enlace. Ábrelo en este mismo navegador o pide uno nuevo.",
+        "error",
+      );
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "failed to fetch";
+    setAuthNotice(friendlyAuthError(message), "error");
+  } finally {
+    clearAuthCallbackFromUrl();
     render();
-    return;
   }
-
-  const result =
-    mode === "signup"
-      ? await supabase.auth.signUp({ email, password: state.authPassword })
-      : await supabase.auth.signInWithPassword({ email, password: state.authPassword });
-
-  if (result.error) {
-    state.authMessage = friendlyAuthError(result.error.message);
-    render();
-    return;
-  }
-
-  state.authMessage = mode === "signup" ? "Cuenta creada. Si te pide confirmar el correo, revisa tu bandeja." : "";
-  await hydrateSession();
 }
 
 async function hydrateSession(): Promise<void> {
@@ -888,12 +1029,13 @@ function onClick(event: Event): void {
     render();
     return;
   }
-  if (action === "sign-up") {
-    void handleAuth("signup");
-    return;
-  }
-  if (action === "magic-link") {
-    void handleAuth("magic");
+  if (action === "auth-mode") {
+    const mode = target.dataset.mode;
+    if (mode !== "signin" && mode !== "signup" && mode !== "magic") return;
+    readAuthFields();
+    state.authMode = mode;
+    state.authMessage = "";
+    render();
     return;
   }
   if (action === "sign-out") {
@@ -946,7 +1088,7 @@ function onSubmit(event: Event): void {
   }
   if (form.dataset.form === "auth") {
     event.preventDefault();
-    void handleAuth("signin");
+    void handleAuth();
   }
 }
 
@@ -984,9 +1126,12 @@ export function mountApp(container: HTMLElement): void {
     soundEnabled: isSoundEnabled(),
     alarmBanner: null,
     authOpen: false,
+    authMode: "signin",
     authEmail: "",
     authPassword: "",
     authMessage: "",
+    authNoticeKind: "info",
+    authBusy: false,
     userEmail: null,
     userId: null,
     syncMessage: "",
@@ -994,6 +1139,11 @@ export function mountApp(container: HTMLElement): void {
     showInstall: !isStandalone() && !isInstallDismissed(),
     copied: false,
   };
+
+  const callback = readAuthCallback();
+  if (callback.pending || callback.error) {
+    state.authOpen = true;
+  }
 
   root.addEventListener("click", onClick);
   root.addEventListener("submit", onSubmit);
@@ -1007,7 +1157,8 @@ export function mountApp(container: HTMLElement): void {
   });
 
   const supabase = getSupabase();
-  supabase?.auth.onAuthStateChange(() => {
+  supabase?.auth.onAuthStateChange((event) => {
+    if (event === "TOKEN_REFRESHED" || event === "INITIAL_SESSION") return;
     void hydrateSession();
   });
 
@@ -1020,7 +1171,9 @@ export function mountApp(container: HTMLElement): void {
   });
 
   render();
-  void hydrateSession();
+  void completeAuthCallback().then(() => {
+    if (!readAuthCallback().pending) void hydrateSession();
+  });
 
   window.addEventListener("beforeunload", () => {
     if (alarmTimer !== null) window.clearInterval(alarmTimer);

@@ -474,13 +474,75 @@ textarea {
 
 .auth-panel {
   display: grid;
-  gap: 10px;
+  gap: 12px;
 }
 
 .auth-status {
   margin: 0;
   color: var(--muted);
   font-size: 0.92rem;
+}
+
+.auth-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.auth-tab {
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 10px 8px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.auth-tab.active {
+  background: var(--terracotta);
+  border-color: var(--terracotta);
+  color: #fffaf4;
+}
+
+.auth-copy {
+  margin: 0;
+  color: var(--ink);
+  line-height: 1.5;
+}
+
+.auth-submit {
+  width: 100%;
+}
+
+.auth-feedback {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 16px;
+  line-height: 1.45;
+  font-size: 0.95rem;
+}
+
+.auth-feedback.info {
+  background: #f4eee4;
+  color: var(--ink);
+}
+
+.auth-feedback.success {
+  background: var(--sage-soft);
+  color: #31402c;
+}
+
+.auth-feedback.error {
+  background: #f3e1db;
+  color: var(--terracotta-deep);
+}
+
+.auth-panel button:disabled,
+.auth-panel input:disabled {
+  opacity: 0.65;
+  cursor: wait;
 }
 
 .hidden {
@@ -504,5 +566,15 @@ textarea {
   .pause-item {
     grid-template-columns: 1fr auto;
     align-items: center;
+  }
+}
+
+@media (max-width: 420px) {
+  .auth-tabs {
+    grid-template-columns: 1fr;
+  }
+
+  .auth-tab {
+    width: 100%;
   }
 }
