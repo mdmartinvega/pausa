@@ -22,7 +22,14 @@ La app abre en `http://localhost:5173` y funciona aunque no existan variables de
 
 El primer archivo crea `public.journal_entries` y `public.breathing_pauses`. El segundo añade `public.push_subscriptions`, la columna `last_notified_date` y las políticas RLS para que cada persona gestione solo sus avisos.
 
-En **Authentication → URL Configuration**, pon la URL de Vercel como Site URL y añade esa misma URL (y `http://localhost:5173` si pruebas en local) en Redirect URLs. Así funcionan el acceso con correo, la confirmación de cuenta y el enlace mágico.
+En **Authentication → URL Configuration**, pon la URL de Vercel como Site URL y añade esa misma URL (y `http://localhost:5173` si pruebas en local) en Redirect URLs. Así siguen funcionando la confirmación de cuenta y los enlaces de correos antiguos.
+
+Para entrar sin contraseña, Pausa pide un **código numérico** y lo comprueba dentro de la app. En **Authentication → Email Templates**:
+
+1. En **Magic link or OTP**, incluye el código, por ejemplo: `Tu código para entrar en Pausa es {{ .Token }}`.
+2. En **Confirm signup**, incluye también `{{ .Token }}`. Si la confirmación de correo está activa, las cuentas nuevas reciben esa plantilla.
+
+Si esas plantillas solo tienen un enlace, el correo no mostrará el código. Puedes dejar el enlace además del código: Pausa sigue aceptando un enlace antiguo si alguien lo pulsa.
 
 ### 2. Importar `mdmartinvega/pausa` en Vercel
 
@@ -91,7 +98,7 @@ En iPhone, los avisos con la app cerrada solo funcionan si Pausa está añadida 
 - Gesto diario determinista, diario editable y pausas con alarma suave (Web Audio API y notificaciones opcionales).
 - Avisos Web Push para que las pausas lleguen aunque la app esté cerrada.
 - Guía de respiración de un minuto.
-- Modo local con `localStorage` y sincronización opcional con Supabase Auth: entrar, crear cuenta o enlace mágico.
+- Modo local con `localStorage` y sincronización opcional con Supabase Auth: entrar, crear cuenta o código al correo.
 - Manifest, iconos, service worker y aviso de instalación para Android e iOS.
 
 ## Scripts
