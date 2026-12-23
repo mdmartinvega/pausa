@@ -497,7 +497,8 @@ textarea {
   padding: 10px 8px;
   font-size: 0.88rem;
   font-weight: 600;
-  white-space: nowrap;
+  line-height: 1.25;
+  white-space: normal;
 }
 
 .auth-tab.active {
@@ -514,6 +515,47 @@ textarea {
 
 .auth-submit {
   width: 100%;
+}
+
+.auth-email-locked {
+  margin: 0;
+  color: var(--ink);
+  line-height: 1.5;
+}
+
+.auth-otp {
+  letter-spacing: 0.28em;
+  font-size: 1.35rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.auth-otp-hint {
+  margin: -4px 0 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.auth-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 18px;
+}
+
+.auth-link {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  padding: 4px 0;
+  font-size: 0.88rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.auth-link:hover {
+  color: var(--terracotta-deep);
 }
 
 .auth-feedback {
@@ -550,7 +592,8 @@ textarea {
 }
 
 .auth-panel button:disabled,
-.auth-panel input:disabled {
+.auth-panel input:disabled,
+.auth-link:disabled {
   opacity: 0.65;
   cursor: wait;
 }

@@ -4,7 +4,10 @@ import {
   authRedirectTo,
   clearAuthCallbackFromUrl,
   friendlyAuthError,
+  friendlyOtpError,
   isValidEmail,
+  isValidOtpToken,
+  normalizeOtpToken,
   readAuthCallback,
   type AuthMode,
   type AuthNoticeKind,
@@ -76,6 +79,8 @@ interface AppState {
   authMode: AuthMode;
   authEmail: string;
   authPassword: string;
+  authOtp: string;
+  authOtpSent: boolean;
   authMessage: string;
   authNoticeKind: AuthNoticeKind;
   authBusy: boolean;
@@ -109,6 +114,7 @@ let state: AppState;
 let breathTimer: number | null = null;
 let alarmTimer: number | null = null;
 let midnightTimer: number | null = null;
+let authFocusTarget: "otp" | "email" | null = null;
 
 function currentGesture(): Gesture {
   const index = (hashString(state.today) + state.gestureOffset) % GESTURES.length;
@@ -385,15 +391,22 @@ function authModeCopy(mode: AuthMode): { intro: string; submit: string; busy: st
       busy: "Creando cuenta…",
     };
   }
-  if (mode === "magic") {
+  if (mode === "otp") {
+    if (state.authOtpSent) {
+      return {
+        intro: "Escribe o pega el código que te llegó al correo, sin salir de Pausa.",
+        submit: "Entrar con código",
+        busy: "Comprobando código…",
+      };
+    }
     return {
-      intro: "Sin contraseña. Te enviaremos un enlace mágico al correo para entrar.",
-      submit: "Enviar enlace mágico",
-      busy: "Enviando enlace…",
+      intro: "Sin contraseña. Te enviaremos un código numérico al correo para entrar desde esta misma app.",
+      submit: "Enviar código",
+      busy: "Enviando código…",
     };
   }
   return {
-    intro: "Entra con tu correo y contraseña. Si aún no tienes cuenta, créala o usa el enlace mágico.",
+    intro: "Entra con tu correo y contraseña. Si aún no tienes cuenta, créala o pide un código al correo.",
     submit: "Entrar",
     busy: "Entrando…",
   };
@@ -431,12 +444,40 @@ function renderAuth(): string {
   }
 
   const copy = authModeCopy(state.authMode);
+  const otpStep = state.authMode === "otp" && state.authOtpSent;
   const passwordField =
-    state.authMode === "magic"
+    state.authMode === "otp"
       ? ""
       : `<label>Contraseña
         <input type="password" name="password" autocomplete="${state.authMode === "signup" ? "new-password" : "current-password"}" value="${escapeHtml(state.authPassword)}" ${state.authBusy ? "disabled" : ""} />
       </label>`;
+  const emailField = otpStep
+    ? `<p class="auth-email-locked">Código enviado a <strong>${escapeHtml(state.authEmail.trim())}</strong></p>`
+    : `<label>Correo
+        <input type="email" name="email" autocomplete="email" inputmode="email" value="${escapeHtml(state.authEmail)}" ${state.authBusy ? "disabled" : ""} />
+      </label>`;
+  const otpField = otpStep
+    ? `<label>Código del correo
+        <input
+          class="auth-otp"
+          type="text"
+          name="otp"
+          inputmode="numeric"
+          autocomplete="one-time-code"
+          autocapitalize="off"
+          spellcheck="false"
+          maxlength="12"
+          aria-describedby="auth-otp-hint"
+          value="${escapeHtml(state.authOtp)}"
+          ${state.authBusy ? "disabled" : ""}
+        />
+      </label>
+      <p class="auth-otp-hint" id="auth-otp-hint">Pega o escribe el código de 6 a 8 números.</p>
+      <div class="auth-links">
+        <button class="auth-link" type="button" data-action="resend-otp" ${state.authBusy ? "disabled" : ""}>Reenviar código</button>
+        <button class="auth-link" type="button" data-action="change-otp-email" ${state.authBusy ? "disabled" : ""}>Cambiar correo</button>
+      </div>`
+    : "";
 
   return `
     ${toggle}
@@ -445,13 +486,12 @@ function renderAuth(): string {
       <div class="auth-tabs" role="tablist" aria-label="Cómo acceder">
         <button class="auth-tab ${state.authMode === "signin" ? "active" : ""}" type="button" role="tab" aria-selected="${state.authMode === "signin"}" data-action="auth-mode" data-mode="signin" ${state.authBusy ? "disabled" : ""}>Entrar</button>
         <button class="auth-tab ${state.authMode === "signup" ? "active" : ""}" type="button" role="tab" aria-selected="${state.authMode === "signup"}" data-action="auth-mode" data-mode="signup" ${state.authBusy ? "disabled" : ""}>Crear cuenta</button>
-        <button class="auth-tab ${state.authMode === "magic" ? "active" : ""}" type="button" role="tab" aria-selected="${state.authMode === "magic"}" data-action="auth-mode" data-mode="magic" ${state.authBusy ? "disabled" : ""}>Enlace mágico</button>
+        <button class="auth-tab ${state.authMode === "otp" ? "active" : ""}" type="button" role="tab" aria-selected="${state.authMode === "otp"}" data-action="auth-mode" data-mode="otp" ${state.authBusy ? "disabled" : ""}>Código al correo</button>
       </div>
-      <p class="auth-copy">${copy.intro}</p>
-      <label>Correo
-        <input type="email" name="email" autocomplete="email" inputmode="email" value="${escapeHtml(state.authEmail)}" ${state.authBusy ? "disabled" : ""} />
-      </label>
+      <p class="auth-copy">${escapeHtml(copy.intro)}</p>
+      ${emailField}
       ${passwordField}
+      ${otpField}
       <button class="primary auth-submit" type="submit" ${state.authBusy ? "disabled" : ""}>${state.authBusy ? copy.busy : copy.submit}</button>
       ${renderAuthFeedback()}
     </form>
@@ -708,13 +748,37 @@ function render(): void {
     </div>
     ${renderBreathing()}
   `;
+  restoreAuthFocus();
+}
+
+function restoreAuthFocus(): void {
+  const target = authFocusTarget;
+  authFocusTarget = null;
+  if (!target || !state.authOpen || state.userEmail || state.authBusy) return;
+  if (target === "otp") {
+    if (state.authMode !== "otp" || !state.authOtpSent) return;
+    const otp = root.querySelector<HTMLInputElement>('input[name="otp"]');
+    if (!otp) return;
+    otp.focus();
+    const end = otp.value.length;
+    otp.setSelectionRange(end, end);
+    return;
+  }
+  root.querySelector<HTMLInputElement>('input[name="email"]')?.focus();
 }
 
 function readAuthFields(): void {
   const email = root.querySelector<HTMLInputElement>('input[name="email"]');
   const password = root.querySelector<HTMLInputElement>('input[name="password"]');
+  const otp = root.querySelector<HTMLInputElement>('input[name="otp"]');
   if (email) state.authEmail = email.value;
   if (password) state.authPassword = password.value;
+  if (otp) state.authOtp = otp.value;
+}
+
+function resetOtpStep(): void {
+  state.authOtp = "";
+  state.authOtpSent = false;
 }
 
 function addPause(time: string, label: string): void {
@@ -737,6 +801,104 @@ function setAuthNotice(message: string, kind: AuthNoticeKind): void {
   state.authNoticeKind = kind;
 }
 
+async function sendEmailOtp(email: string, resent: boolean): Promise<void> {
+  const supabase = getSupabase();
+  if (!supabase) {
+    setAuthNotice("La sincronización no está disponible ahora. Tus datos siguen en este dispositivo.", "error");
+    render();
+    return;
+  }
+
+  state.authBusy = true;
+  setAuthNotice(resent ? "Reenviando el código…" : "Enviando el código…", "info");
+  render();
+
+  try {
+    const { error } = await supabase.auth.signInWithOtp({
+      email,
+      options: { shouldCreateUser: true },
+    });
+    if (error) {
+      setAuthNotice(friendlyOtpError(error), "error");
+      return;
+    }
+    state.authEmail = email;
+    state.authOtpSent = true;
+    if (!resent) state.authOtp = "";
+    authFocusTarget = "otp";
+    setAuthNotice(
+      resent
+        ? `Te reenviamos un código a ${email}. Escríbelo aquí, sin salir de Pausa. Si no lo ves, revisa también spam.`
+        : `Te enviamos un código a ${email}. Escríbelo aquí, sin salir de Pausa. Si no lo ves, revisa también spam.`,
+      "success",
+    );
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "failed to fetch";
+    setAuthNotice(friendlyOtpError(message), "error");
+  } finally {
+    state.authBusy = false;
+    render();
+  }
+}
+
+async function verifyEmailOtp(): Promise<void> {
+  const supabase = getSupabase();
+  if (!supabase) {
+    setAuthNotice("La sincronización no está disponible ahora. Tus datos siguen en este dispositivo.", "error");
+    render();
+    return;
+  }
+
+  readAuthFields();
+  const email = state.authEmail.trim();
+  const token = normalizeOtpToken(state.authOtp);
+  state.authOtp = token;
+
+  if (!email || !isValidEmail(email)) {
+    setAuthNotice("Ese correo no es válido. Cámbialo e inténtalo de nuevo.", "error");
+    render();
+    return;
+  }
+  if (!token) {
+    setAuthNotice("Escribe el código que te llegó al correo.", "error");
+    authFocusTarget = "otp";
+    render();
+    return;
+  }
+  if (!isValidOtpToken(token)) {
+    setAuthNotice("El código tiene entre 6 y 8 números. Revísalo e inténtalo de nuevo.", "error");
+    authFocusTarget = "otp";
+    render();
+    return;
+  }
+
+  state.authBusy = true;
+  setAuthNotice("Comprobando el código…", "info");
+  render();
+
+  try {
+    const { error } = await supabase.auth.verifyOtp({
+      email,
+      token,
+      type: "email",
+    });
+    if (error) {
+      setAuthNotice(friendlyOtpError(error), "error");
+      authFocusTarget = "otp";
+      return;
+    }
+    resetOtpStep();
+    setAuthNotice("Has entrado. El diario y las pausas se sincronizan con tu cuenta.", "success");
+    await hydrateSession();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "failed to fetch";
+    setAuthNotice(friendlyOtpError(message), "error");
+  } finally {
+    state.authBusy = false;
+    render();
+  }
+}
+
 async function handleAuth(): Promise<void> {
   const supabase = getSupabase();
   if (!supabase) {
@@ -750,6 +912,11 @@ async function handleAuth(): Promise<void> {
   const email = state.authEmail.trim();
   const mode = state.authMode;
 
+  if (mode === "otp" && state.authOtpSent) {
+    await verifyEmailOtp();
+    return;
+  }
+
   if (!email) {
     setAuthNotice("Escribe tu correo para continuar.", "error");
     render();
@@ -761,46 +928,30 @@ async function handleAuth(): Promise<void> {
     return;
   }
 
-  if (mode !== "magic") {
-    if (!state.authPassword) {
-      setAuthNotice(
-        mode === "signup" ? "Elige una contraseña de al menos 6 caracteres." : "Escribe tu contraseña, o usa el enlace mágico.",
-        "error",
-      );
-      render();
-      return;
-    }
-    if (mode === "signup" && state.authPassword.length < 6) {
-      setAuthNotice("La contraseña debe tener al menos 6 caracteres.", "error");
-      render();
-      return;
-    }
+  if (mode === "otp") {
+    await sendEmailOtp(email, false);
+    return;
+  }
+
+  if (!state.authPassword) {
+    setAuthNotice(
+      mode === "signup" ? "Elige una contraseña de al menos 6 caracteres." : "Escribe tu contraseña, o pide un código al correo.",
+      "error",
+    );
+    render();
+    return;
+  }
+  if (mode === "signup" && state.authPassword.length < 6) {
+    setAuthNotice("La contraseña debe tener al menos 6 caracteres.", "error");
+    render();
+    return;
   }
 
   state.authBusy = true;
-  setAuthNotice(
-    mode === "magic" ? "Enviando el enlace mágico…" : mode === "signup" ? "Creando tu cuenta…" : "Entrando…",
-    "info",
-  );
+  setAuthNotice(mode === "signup" ? "Creando tu cuenta…" : "Entrando…", "info");
   render();
 
   try {
-    if (mode === "magic") {
-      const { error } = await supabase.auth.signInWithOtp({
-        email,
-        options: { emailRedirectTo: authRedirectTo() },
-      });
-      if (error) {
-        setAuthNotice(friendlyAuthError(error), "error");
-        return;
-      }
-      setAuthNotice(
-        `Te enviamos un enlace mágico a ${email}. Ábrelo en este mismo navegador para entrar. Si no lo ves, revisa también spam.`,
-        "success",
-      );
-      return;
-    }
-
     if (mode === "signup") {
       const { data, error } = await supabase.auth.signUp({
         email,
@@ -1133,10 +1284,31 @@ function onClick(event: Event): void {
   }
   if (action === "auth-mode") {
     const mode = target.dataset.mode;
-    if (mode !== "signin" && mode !== "signup" && mode !== "magic") return;
+    if (mode !== "signin" && mode !== "signup" && mode !== "otp") return;
     readAuthFields();
     state.authMode = mode;
     state.authMessage = "";
+    if (mode !== "otp") resetOtpStep();
+    render();
+    return;
+  }
+  if (action === "resend-otp") {
+    if (state.authBusy || state.authMode !== "otp" || !state.authOtpSent) return;
+    readAuthFields();
+    const email = state.authEmail.trim();
+    if (!email || !isValidEmail(email)) {
+      setAuthNotice("Ese correo no es válido. Cámbialo e inténtalo de nuevo.", "error");
+      render();
+      return;
+    }
+    void sendEmailOtp(email, true);
+    return;
+  }
+  if (action === "change-otp-email") {
+    if (state.authBusy) return;
+    resetOtpStep();
+    state.authMessage = "";
+    authFocusTarget = "email";
     render();
     return;
   }
@@ -1146,6 +1318,7 @@ function onClick(event: Event): void {
       state.userEmail = null;
       state.userId = null;
       state.syncMessage = "";
+      resetOtpStep();
       render();
     });
     return;
@@ -1200,6 +1373,14 @@ function onInput(event: Event): void {
   if (target.name === "label") state.pauseLabel = target.value;
   if (target.name === "email") state.authEmail = target.value;
   if (target.name === "password") state.authPassword = target.value;
+  if (target.name === "otp" && target instanceof HTMLInputElement) {
+    const digits = target.value.replace(/\D+/g, "").slice(0, 8);
+    if (target.value !== digits) {
+      target.value = digits;
+      target.setSelectionRange(digits.length, digits.length);
+    }
+    state.authOtp = digits;
+  }
   if (target.dataset.field === "feeling-note" && state.feeling) state.feeling.note = target.value;
   if (target.dataset.field === "edit-feeling") state.editFeeling = target.value;
   if (target.dataset.field === "edit-note") state.editNote = target.value;
@@ -1231,6 +1412,8 @@ export function mountApp(container: HTMLElement): void {
     authMode: "signin",
     authEmail: "",
     authPassword: "",
+    authOtp: "",
+    authOtpSent: false,
     authMessage: "",
     authNoticeKind: "info",
     authBusy: false,
