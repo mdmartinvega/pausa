@@ -11,15 +11,16 @@ npm run dev
 
 La app abre en `http://localhost:5173` y funciona aunque no existan variables de Supabase.
 
-## Desplegar en 3 pasos
+## Desplegar
 
 ### 1. Ejecutar el SQL en el SQL Editor de Supabase
 
 1. Crea un proyecto en [Supabase](https://supabase.com).
 2. Abre **SQL Editor**.
-3. Pega y ejecuta el contenido de [`supabase/migrations/20261223000000_initial_pausa_schema.sql`](supabase/migrations/20261223000000_initial_pausa_schema.sql).
+3. Pega y ejecuta [`supabase/migrations/20261223000000_initial_pausa_schema.sql`](supabase/migrations/20261223000000_initial_pausa_schema.sql).
+4. Después pega y ejecuta [`supabase/migrations/20261223210000_push_subscriptions.sql`](supabase/migrations/20261223210000_push_subscriptions.sql).
 
-Ese archivo crea `public.journal_entries` y `public.breathing_pauses`, activa RLS y deja políticas para que cada persona vea solo sus filas.
+El primer archivo crea `public.journal_entries` y `public.breathing_pauses`. El segundo añade `public.push_subscriptions`, la columna `last_notified_date` y las políticas RLS para que cada persona gestione solo sus avisos.
 
 En **Authentication → URL Configuration**, pon la URL de Vercel como Site URL y añade esa misma URL (y `http://localhost:5173` si pruebas en local) en Redirect URLs. Así funcionan el acceso con correo, la confirmación de cuenta y el enlace mágico.
 
@@ -27,24 +28,68 @@ En **Authentication → URL Configuration**, pon la URL de Vercel como Site URL 
 
 1. Entra en [Vercel](https://vercel.com) e importa el repositorio `mdmartinvega/pausa`.
 2. Framework: Vite. Build command: `npm run build`. Output: `dist`.
-3. Despliega. `vercel.json` ya cubre las rutas de la SPA y las cabeceras del service worker.
+3. Despliega. `vercel.json` cubre las rutas de la SPA, deja libre `/api` y configura el service worker.
 
-### 3. Añadir las variables de entorno
+### 3. Generar las claves VAPID (gratis)
+
+En tu ordenador:
+
+```bash
+npm install
+npm run generate-vapid
+```
+
+Copia las claves que aparecen. La pública va al frontend. La privada solo al servidor.
+
+### 4. Añadir las variables de entorno
 
 En Vercel, **Project Settings → Environment Variables**, añade:
 
+Frontend (llegan al navegador):
+
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_PUBLISHABLE_KEY`
+- `VITE_VAPID_PUBLIC_KEY`
 
-Si tu proyecto todavía muestra la clave heredada, puedes usar `VITE_SUPABASE_ANON_KEY` en su lugar.
+Si tu proyecto todavía muestra la clave heredada, puedes usar `VITE_SUPABASE_ANON_KEY` en lugar de la publishable.
 
-Nunca añadas la clave `service_role` ni una clave secreta (`sb_secret_...`) en Vercel ni en el frontend.
+Servidor (nunca uses el prefijo `VITE_`):
+
+- `SUPABASE_URL` — la misma URL del proyecto
+- `SUPABASE_SERVICE_ROLE_KEY` — clave `service_role` o secreta, solo para `/api/send-pauses`
+- `VAPID_PUBLIC_KEY` — la misma clave pública
+- `VAPID_PRIVATE_KEY`
+- `VAPID_SUBJECT` — por ejemplo `mailto:tu-correo@dominio.com`
+- `CRON_SECRET` — una frase larga que solo conozcan Vercel y el cron
+
+Nunca añadas la clave `service_role` ni una clave secreta (`sb_secret_...`) en variables `VITE_` ni en el frontend.
 
 Copia [`.env.example`](.env.example) a `.env.local` para desarrollo. Vuelve a desplegar después de guardar las variables.
+
+### 5. Programar el aviso cada minuto (gratis)
+
+El endpoint `https://TU-DOMINIO.vercel.app/api/send-pauses` envía los avisos de las pausas. Hay que llamarlo cada minuto con la cabecera:
+
+```http
+Authorization: Bearer TU_CRON_SECRET
+```
+
+La opción gratuita más sencilla es [cron-job.org](https://cron-job.org):
+
+1. Crea una cuenta.
+2. Nuevo cron: URL `https://TU-DOMINIO.vercel.app/api/send-pauses`.
+3. Intervalo: cada 1 minuto.
+4. Añade la cabecera `Authorization` con el valor `Bearer TU_CRON_SECRET`.
+5. Guarda y deja el cron activo.
+
+Si tu plan de Vercel permite Cron cada minuto, puedes usarlo en su lugar. En el plan Hobby de Vercel el Cron no puede ejecutarse cada minuto; para avisos a la hora exacta usa cron-job.org.
+
+En iPhone, los avisos con la app cerrada solo funcionan si Pausa está añadida a la pantalla de inicio y se abre desde ese icono.
 
 ## Qué incluye
 
 - Gesto diario determinista, diario editable y pausas con alarma suave (Web Audio API y notificaciones opcionales).
+- Avisos Web Push para que las pausas lleguen aunque la app esté cerrada.
 - Guía de respiración de un minuto.
 - Modo local con `localStorage` y sincronización opcional con Supabase Auth: entrar, crear cuenta o enlace mágico.
 - Manifest, iconos, service worker y aviso de instalación para Android e iOS.
@@ -55,3 +100,4 @@ Copia [`.env.example`](.env.example) a `.env.local` para desarrollo. Vuelve a de
 - `npm run build` — comprobación de tipos y build de producción
 - `npm run preview` — sirve el build
 - `npm run icons` — regenera los PNG de la PWA
+- `npm run generate-vapid` — genera el par de claves VAPID

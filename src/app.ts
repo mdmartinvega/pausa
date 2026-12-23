@@ -38,6 +38,13 @@ import {
   type JournalRow,
   type PauseRow,
 } from "./lib/supabase";
+import {
+  disablePush,
+  enablePush,
+  resolvePushUiState,
+  showTestPushNotification,
+  type PushUiState,
+} from "./lib/push";
 import type { BreathingPause, JournalEntry } from "./lib/types";
 
 type BreathPhase = "inhale" | "hold" | "exhale";
@@ -78,6 +85,9 @@ interface AppState {
   installEvent: BeforeInstallPromptEvent | null;
   showInstall: boolean;
   copied: boolean;
+  pushState: PushUiState;
+  pushMessage: string;
+  pushBusy: boolean;
 }
 
 const PRESETS = [
@@ -299,7 +309,7 @@ function startBreathing(): void {
 async function fireAlarm(pause: BreathingPause): Promise<void> {
   state.alarmBanner = `Es hora de pausar: ${pause.label}. Suelta el móvil y respira un minuto.`;
   if (state.soundEnabled) await playSoftChime();
-  if ("Notification" in window && Notification.permission === "granted") {
+  if (state.pushState !== "active" && "Notification" in window && Notification.permission === "granted") {
     try {
       new Notification("Pausa", {
         body: `${pause.timeHhmm} · ${pause.label}. Un minuto para respirar.`,
@@ -523,23 +533,67 @@ function renderPauses(): string {
   `;
 }
 
+function pushStatusCopy(pushState: PushUiState): string {
+  if (pushState === "missing-config") {
+    return "Los avisos con la app cerrada estarán disponibles cuando se configure la clave pública de notificaciones.";
+  }
+  if (pushState === "unsupported") {
+    return "Este navegador no puede recibir avisos con la app cerrada. En iPhone, instala Pausa en la pantalla de inicio.";
+  }
+  if (pushState === "needs-install") {
+    return "En iPhone, primero añade Pausa a la pantalla de inicio. Luego ábrela desde ese icono para activar los avisos.";
+  }
+  if (pushState === "needs-session") {
+    return "Entra con tu cuenta para activar los avisos con la app cerrada. Mientras tanto, Pausa sigue funcionando en este dispositivo.";
+  }
+  if (pushState === "blocked") {
+    return "Los avisos están bloqueados en este navegador. Actívalos en los ajustes del sitio o del sistema.";
+  }
+  if (pushState === "active") {
+    return "Avisos con la app cerrada activados. Te avisaremos a la hora de cada pausa, aunque Pausa no esté abierta.";
+  }
+  return "Puedes activar avisos con la app cerrada. Funcionan en Android y, en iPhone, cuando Pausa está en la pantalla de inicio.";
+}
+
 function renderClosedAppNotice(): string {
   const hasActive = activePauses().length > 0;
   const permission = "Notification" in window ? Notification.permission : "unsupported";
+  const pushActive = state.pushState === "active";
+  const canTogglePush = state.pushState === "inactive" || state.pushState === "active";
   return `
     <section class="card section">
       <h2>¿Y si no tienes Pausa abierta?</h2>
-      <p class="section-copy">La alarma suave suena dentro de la app. Si Pausa está cerrada, el navegador no puede despertarla solo. Puedes activar las notificaciones del navegador cuando haya al menos un momento activo, o copiar el resumen de horarios si quieres programar avisos en tu chat.</p>
+      <p class="section-copy">Si Pausa está abierta, la alarma suave suena dentro de la app. Para que el aviso llegue también con la app cerrada, activa los avisos push. En iPhone hace falta tener Pausa en la pantalla de inicio.</p>
+      <p class="push-status">${escapeHtml(pushStatusCopy(state.pushState))}</p>
+      ${state.pushMessage ? `<p class="auth-feedback ${state.pushState === "active" ? "success" : "info"}" role="status">${escapeHtml(state.pushMessage)}</p>` : ""}
+      <div class="row">
+        ${
+          canTogglePush
+            ? `<button class="soft" data-action="toggle-push" ${state.pushBusy ? "disabled" : ""}>${
+                state.pushBusy ? "Guardando aviso…" : pushActive ? "Desactivar avisos con la app cerrada" : "Activar avisos con la app cerrada (Push)"
+              }</button>`
+            : ""
+        }
+        ${
+          pushActive
+            ? `<button class="ghost" data-action="test-push" ${state.pushBusy ? "disabled" : ""}>Probar aviso push</button>`
+            : ""
+        }
+        ${
+          hasActive
+            ? `<button class="ghost" data-action="enable-notifications">${
+                permission === "granted" ? "Notificaciones del navegador activadas" : "Activar notificaciones del navegador"
+              }</button>
+              <button class="ghost" data-action="copy-schedule">${state.copied ? "Horarios copiados" : "Copiar resumen de horarios"}</button>`
+            : ""
+        }
+      </div>
       ${
         hasActive
-          ? `<div class="row">
-              <button class="soft" data-action="enable-notifications">${
-                permission === "granted" ? "Notificaciones activadas" : "Activar notificaciones del navegador"
-              }</button>
-              <button class="ghost" data-action="copy-schedule">${state.copied ? "Horarios copiados" : "Copiar resumen de horarios"}</button>
-            </div>
-            ${scheduleSummary() ? `<p class="muted">${escapeHtml(scheduleSummary()).replaceAll("\n", "<br />")}</p>` : ""}`
-          : `<p class="empty">Activa al menos un momento para poder recibir avisos en el chat.</p>`
+          ? scheduleSummary()
+            ? `<p class="muted">${escapeHtml(scheduleSummary()).replaceAll("\n", "<br />")}</p>`
+            : ""
+          : `<p class="empty">Activa al menos un momento para programar una pausa. Los avisos push usarán esos horarios.</p>`
       }
     </section>
   `;
@@ -833,11 +887,16 @@ async function completeAuthCallback(): Promise<void> {
   }
 }
 
+async function refreshPushState(): Promise<void> {
+  state.pushState = await resolvePushUiState(state.userId);
+}
+
 async function hydrateSession(): Promise<void> {
   try {
     const { user } = await getSessionUser();
     state.userId = user?.id ?? null;
     state.userEmail = user?.email ?? null;
+    await refreshPushState();
     if (user) {
       state.authOpen = true;
       await syncNow();
@@ -846,6 +905,7 @@ async function hydrateSession(): Promise<void> {
   } catch {
     state.userId = null;
     state.userEmail = null;
+    await refreshPushState();
   }
   render();
 }
@@ -955,6 +1015,48 @@ function onClick(event: Event): void {
   if (action === "enable-notifications") {
     if (!("Notification" in window)) return;
     void Notification.requestPermission().then(() => render());
+    return;
+  }
+  if (action === "toggle-push") {
+    if (!state.userId || state.pushBusy) return;
+    state.pushBusy = true;
+    state.pushMessage = "";
+    render();
+    const userId = state.userId;
+    const enabling = state.pushState !== "active";
+    void (enabling ? enablePush(userId) : disablePush(userId))
+      .then(async (nextState) => {
+        state.pushState = nextState;
+        state.pushMessage = nextState === "active"
+          ? "Listo. Aunque cierres Pausa, te avisaremos a la hora de cada pausa."
+          : nextState === "inactive"
+            ? "Avisos con la app cerrada desactivados."
+            : "";
+      })
+      .catch(() => {
+        state.pushMessage = "No se pudo actualizar el aviso push. Inténtalo de nuevo.";
+      })
+      .finally(() => {
+        state.pushBusy = false;
+        render();
+      });
+    return;
+  }
+  if (action === "test-push") {
+    if (state.pushBusy) return;
+    state.pushBusy = true;
+    render();
+    void showTestPushNotification()
+      .then(() => {
+        state.pushMessage = "Te enviamos un aviso de prueba. Tócalo para abrir la respiración de un minuto.";
+      })
+      .catch(() => {
+        state.pushMessage = "No se pudo mostrar el aviso de prueba. Revisa los permisos de notificaciones.";
+      })
+      .finally(() => {
+        state.pushBusy = false;
+        render();
+      });
     return;
   }
   if (action === "copy-schedule") {
@@ -1138,6 +1240,9 @@ export function mountApp(container: HTMLElement): void {
     installEvent: null,
     showInstall: !isStandalone() && !isInstallDismissed(),
     copied: false,
+    pushState: "missing-config",
+    pushMessage: "",
+    pushBusy: false,
   };
 
   const callback = readAuthCallback();
@@ -1170,10 +1275,27 @@ export function mountApp(container: HTMLElement): void {
     if (document.visibilityState === "visible") checkAlarms();
   });
 
+  const openBreathingFromLink = (): void => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("respirar") !== "1") return;
+    params.delete("respirar");
+    const next = `${window.location.pathname}${params.toString() ? `?${params}` : ""}${window.location.hash}`;
+    window.history.replaceState({}, document.title, next || "/");
+    startBreathing();
+  };
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.addEventListener("message", (event: MessageEvent<{ type?: string }>) => {
+      if (event.data?.type === "pausa-respirar") startBreathing();
+    });
+  }
+
   render();
   void completeAuthCallback().then(() => {
     if (!readAuthCallback().pending) void hydrateSession();
   });
+  void refreshPushState().then(() => render());
+  openBreathingFromLink();
 
   window.addEventListener("beforeunload", () => {
     if (alarmTimer !== null) window.clearInterval(alarmTimer);

@@ -1,4 +1,4 @@
-const CACHE = "pausa-shell-v3";
+const CACHE = "pausa-shell-v4";
 const PRECACHE = [
   "/",
   "/index.html",
@@ -43,6 +43,7 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith("/api/")) return;
 
   if (isAppShellNavigation(request, url)) {
     event.respondWith(
@@ -77,6 +78,58 @@ self.addEventListener("fetch", (event) => {
         })
         .catch(() => cached);
       return cached || fetched;
+    }),
+  );
+});
+
+function readPushPayload(event) {
+  if (!event.data) {
+    return {
+      title: "Pausa",
+      body: "Suelta el móvil y respira un minuto.",
+      url: "/?respirar=1",
+    };
+  }
+  try {
+    return event.data.json();
+  } catch {
+    return {
+      title: "Pausa",
+      body: event.data.text() || "Suelta el móvil y respira un minuto.",
+      url: "/?respirar=1",
+    };
+  }
+}
+
+self.addEventListener("push", (event) => {
+  const payload = readPushPayload(event);
+  const title = payload.title || "Pausa";
+  const body = payload.body || "Suelta el móvil y respira un minuto.";
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      data: { url: payload.url || "/?respirar=1" },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const targetUrl = event.notification.data?.url || "/?respirar=1";
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if ("focus" in client) {
+          client.postMessage({ type: "pausa-respirar" });
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+      return undefined;
     }),
   );
 });

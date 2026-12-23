@@ -539,6 +539,16 @@ textarea {
   color: var(--terracotta-deep);
 }
 
+.push-status {
+  margin: 0 0 12px;
+  color: var(--ink);
+  line-height: 1.5;
+}
+
+.section .auth-feedback {
+  margin-bottom: 12px;
+}
+
 .auth-panel button:disabled,
 .auth-panel input:disabled {
   opacity: 0.65;
