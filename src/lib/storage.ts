@@ -1,7 +1,6 @@
-import type { AppData, BreathingPause, GestureOverride, JournalEntry } from "./types";
+import type { AppData, BreathingPause, JournalEntry } from "./types";
 
 const DATA_KEY = "pausa.data.v1";
-const OVERRIDE_KEY = "pausa.gestureOverride.v1";
 const INSTALL_KEY = "pausa.installDismissed.v1";
 const SOUND_KEY = "pausa.soundEnabled.v1";
 const FIRED_KEY = "pausa.alarmsFired.v1";
@@ -31,18 +30,6 @@ export function loadData(): AppData {
 
 export function saveData(data: AppData): void {
   writeJSON(DATA_KEY, data);
-}
-
-export function loadOverride(): GestureOverride | null {
-  return readJSON<GestureOverride | null>(OVERRIDE_KEY, null);
-}
-
-export function saveOverride(override: GestureOverride | null): void {
-  if (!override) {
-    localStorage.removeItem(OVERRIDE_KEY);
-    return;
-  }
-  writeJSON(OVERRIDE_KEY, override);
 }
 
 export function isInstallDismissed(): boolean {

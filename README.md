@@ -95,7 +95,7 @@ En iPhone, los avisos con la app cerrada solo funcionan si Pausa está añadida 
 
 ## Qué incluye
 
-- Gesto diario determinista, diario editable y pausas con alarma suave (Web Audio API y notificaciones opcionales).
+- Gesto diario al azar para cada persona o dispositivo (se mantiene durante el día y evita repetir los recientes), diario editable y pausas con alarma suave (Web Audio API y notificaciones opcionales).
 - Avisos Web Push para que las pausas lleguen aunque la app esté cerrada.
 - Guía de respiración de un minuto.
 - Modo local con `localStorage` y sincronización opcional con Supabase Auth: entrar, crear cuenta o código al correo.
