@@ -23,8 +23,3 @@ export interface AppData {
   journal: JournalEntry[];
   pauses: BreathingPause[];
 }
-
-export interface GestureOverride {
-  date: string;
-  offset: number;
-}

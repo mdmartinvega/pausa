@@ -12,7 +12,12 @@ import {
   type AuthMode,
   type AuthNoticeKind,
 } from "./lib/auth";
-import { formatHeaderDate, formatJournalDate, hashString, localHHMM, localISODate } from "./lib/dates";
+import { formatHeaderDate, formatJournalDate, localHHMM, localISODate } from "./lib/dates";
+import {
+  clearLegacyGestureOverride,
+  loadOrCreateDailyGesture,
+  replaceDailyGesture,
+} from "./lib/dailyGesture";
 import { createId } from "./lib/ids";
 import {
   dismissInstall,
@@ -21,11 +26,9 @@ import {
   isSoundEnabled,
   loadData,
   loadFiredAlarms,
-  loadOverride,
   markMigrated,
   saveData,
   saveFiredAlarms,
-  saveOverride,
   setSoundEnabled,
   sortJournal,
   sortPauses,
@@ -60,7 +63,7 @@ interface FeelingDraft {
 
 interface AppState {
   today: string;
-  gestureOffset: number;
+  gestureId: string;
   journal: JournalEntry[];
   pauses: BreathingPause[];
   pauseTime: string;
@@ -117,8 +120,15 @@ let midnightTimer: number | null = null;
 let authFocusTarget: "otp" | "email" | null = null;
 
 function currentGesture(): Gesture {
-  const index = (hashString(state.today) + state.gestureOffset) % GESTURES.length;
-  return GESTURES[index] ?? GESTURES[0];
+  return GESTURES.find((gesture) => gesture.id === state.gestureId) ?? GESTURES[0];
+}
+
+function applyDailyGesture(): void {
+  const gesture = loadOrCreateDailyGesture(state.userId, state.today);
+  if (state.gestureId !== gesture.id) {
+    state.feeling = null;
+  }
+  state.gestureId = gesture.id;
 }
 
 function persist(): void {
@@ -349,9 +359,7 @@ function checkAlarms(): void {
 
 function refreshDay(): void {
   state.today = localISODate();
-  const override = loadOverride();
-  state.gestureOffset = override?.date === state.today ? override.offset : 0;
-  if (override && override.date !== state.today) saveOverride(null);
+  applyDailyGesture();
   render();
 }
 
@@ -1047,6 +1055,7 @@ async function hydrateSession(): Promise<void> {
     const { user } = await getSessionUser();
     state.userId = user?.id ?? null;
     state.userEmail = user?.email ?? null;
+    applyDailyGesture();
     await refreshPushState();
     if (user) {
       state.authOpen = true;
@@ -1056,6 +1065,7 @@ async function hydrateSession(): Promise<void> {
   } catch {
     state.userId = null;
     state.userEmail = null;
+    applyDailyGesture();
     await refreshPushState();
   }
   render();
@@ -1073,8 +1083,8 @@ function onClick(event: Event): void {
     return;
   }
   if (action === "another") {
-    state.gestureOffset += 1;
-    saveOverride({ date: state.today, offset: state.gestureOffset });
+    const next = replaceDailyGesture(state.userId, state.today, currentGesture().id);
+    state.gestureId = next.id;
     state.feeling = null;
     render();
     return;
@@ -1319,6 +1329,7 @@ function onClick(event: Event): void {
       state.userId = null;
       state.syncMessage = "";
       resetOtpStep();
+      applyDailyGesture();
       render();
     });
     return;
@@ -1388,12 +1399,13 @@ function onInput(event: Event): void {
 
 export function mountApp(container: HTMLElement): void {
   root = container;
+  clearLegacyGestureOverride();
   const data = loadData();
   const today = localISODate();
-  const override = loadOverride();
+  const dailyGesture = loadOrCreateDailyGesture(null, today);
   state = {
     today,
-    gestureOffset: override?.date === today ? override.offset : 0,
+    gestureId: dailyGesture.id,
     journal: sortJournal(data.journal),
     pauses: sortPauses(data.pauses),
     pauseTime: "",
