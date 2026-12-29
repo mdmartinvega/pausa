@@ -439,11 +439,14 @@ textarea {
 .banner,
 .auth-panel,
 .feeling-panel {
-  margin-top: 18px;
   border-radius: 22px;
   padding: 16px;
   border: 1px solid var(--line);
   background: #fffaf3;
+}
+
+.feeling-panel {
+  margin-top: 18px;
 }
 
 .banner {
