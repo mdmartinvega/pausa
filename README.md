@@ -40,7 +40,7 @@ Si esas plantillas solo tienen un enlace, el correo no mostrará el código. Pue
 
 1. Entra en [Vercel](https://vercel.com) e importa el repositorio `mdmartinvega/pausa`.
 2. Framework: Vite. Build command: `npm run build`. Output: `dist`.
-3. Despliega. `vercel.json` cubre las rutas de la SPA, deja libre `/api` y configura el service worker.
+3. Despliega. `vercel.json` cubre las rutas de la SPA (`/`, `/privacidad`, `/aviso-legal`), deja libre `/api` y configura el service worker.
 
 ### 3. Generar las claves VAPID (gratis)
 
@@ -106,6 +106,7 @@ En iPhone, los avisos con la app cerrada solo funcionan si Pausa está añadida 
 - Tarjeta para compartir el gesto del día (historia 1080×1920 o cuadrada 1080×1080), generada en el dispositivo y lista para Instagram o WhatsApp.
 - Modo local con `localStorage` y sincronización con una sesión anónima de Supabase, incluidos los intereses de los gestos cuando existe la tabla `gesture_preferences`. La interfaz de entrar, crear cuenta, código al correo y cerrar sesión está oculta; se puede volver a mostrar con `SHOW_ACCOUNT_UI` en `src/lib/flags.ts` o con `VITE_SHOW_LOGIN=true`.
 - Manifest, iconos, service worker y aviso de instalación para Android e iOS.
+- Política de privacidad en `/privacidad` y aviso legal en `/aviso-legal`. El nombre y el email del titular están en `src/lib/legal.ts`.
 
 ## Scripts
 
