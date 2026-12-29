@@ -1,6 +1,6 @@
 # Pausa
 
-Microaplicación en español: un gesto humano al día, pausas para respirar y un diario sereno. Es una PWA instalable en iPhone y Android, funciona sin cuenta (guarda en el dispositivo) y puede sincronizarse con Supabase.
+Microaplicación en español: un gesto humano al día, pausas para respirar y un diario sereno. Es una PWA instalable en iPhone y Android. De momento la interfaz de cuenta está oculta: al abrir, Pausa crea una sesión anónima de Supabase para sincronizar el diario, las pausas y los avisos push.
 
 El frontend se construye en este repositorio. En local:
 
@@ -22,7 +22,11 @@ La app abre en `http://localhost:5173` y funciona aunque no existan variables de
 
 El primer archivo crea `public.journal_entries` y `public.breathing_pauses`. El segundo añade `public.push_subscriptions`, la columna `last_notified_date` y las políticas RLS para que cada persona gestione solo sus avisos.
 
-En **Authentication → URL Configuration**, pon la URL de Vercel como Site URL y añade esa misma URL (y `http://localhost:5173` si pruebas en local) en Redirect URLs. Así siguen funcionando la confirmación de cuenta y los enlaces de correos antiguos.
+Las políticas actuales usan el rol `authenticated` y `(select auth.uid()) = user_id`. Los usuarios anónimos de Supabase también tienen el rol `authenticated`, así que no hace falta otra migración.
+
+En **Authentication → Sign In / Providers**, activa **Allow anonymous sign-ins**. Sin eso, Pausa sigue en modo local y no puede guardar la suscripción push.
+
+En **Authentication → URL Configuration**, pon la URL de Vercel como Site URL y añade esa misma URL (y `http://localhost:5173` si pruebas en local) en Redirect URLs. Así siguen funcionando la confirmación de cuenta y los enlaces de correos antiguos, por si más adelante se vuelve a mostrar el inicio de sesión.
 
 Para entrar sin contraseña, Pausa pide un **código numérico** y lo comprueba dentro de la app. En **Authentication → Email Templates**:
 
@@ -91,7 +95,7 @@ La opción gratuita más sencilla es [cron-job.org](https://cron-job.org):
 
 Si tu plan de Vercel permite Cron cada minuto, puedes usarlo en su lugar. En el plan Hobby de Vercel el Cron no puede ejecutarse cada minuto; para avisos a la hora exacta usa cron-job.org.
 
-En iPhone, los avisos con la app cerrada solo funcionan si Pausa está añadida a la pantalla de inicio y se abre desde ese icono.
+En iPhone, los avisos con la app cerrada solo funcionan si Pausa está añadida a la pantalla de inicio y se abre desde ese icono. El permiso se pide al pulsar **Activar avisos con la app cerrada**.
 
 ## Qué incluye
 
@@ -99,7 +103,7 @@ En iPhone, los avisos con la app cerrada solo funcionan si Pausa está añadida 
 - Avisos Web Push para que las pausas lleguen aunque la app esté cerrada.
 - Guía de respiración de un minuto.
 - Tarjeta para compartir el gesto del día (historia 1080×1920 o cuadrada 1080×1080), generada en el dispositivo y lista para Instagram o WhatsApp.
-- Modo local con `localStorage` y sincronización opcional con Supabase Auth: entrar, crear cuenta o código al correo.
+- Modo local con `localStorage` y sincronización con una sesión anónima de Supabase. La interfaz de entrar, crear cuenta, código al correo y cerrar sesión está oculta; se puede volver a mostrar con `SHOW_ACCOUNT_UI` en `src/lib/flags.ts` o con `VITE_SHOW_LOGIN=true`.
 - Manifest, iconos, service worker y aviso de instalación para Android e iOS.
 
 ## Scripts

@@ -117,3 +117,30 @@ export async function getSessionUser(): Promise<{ session: Session | null; user:
   const { data } = await supabase.auth.getSession();
   return { session: data.session, user: data.session?.user ?? null };
 }
+
+export function accountEmail(user: User | null): string | null {
+  if (!user || user.is_anonymous) return null;
+  return user.email ?? null;
+}
+
+export async function ensureSessionUser(): Promise<{ user: User | null; anonymousError: string | null }> {
+  const supabase = getSupabase();
+  if (!supabase) return { user: null, anonymousError: null };
+
+  const { data } = await supabase.auth.getSession();
+  if (data.session?.user) {
+    return { user: data.session.user, anonymousError: null };
+  }
+
+  const { data: signed, error } = await supabase.auth.signInAnonymously();
+  if (error || !signed.user) {
+    console.error("No se pudo iniciar la sesión anónima de Pausa.", error ?? "Supabase no devolvió un usuario.");
+    return {
+      user: null,
+      anonymousError:
+        "Todavía no se pueden activar los avisos con la app cerrada. Pausa sigue funcionando en este dispositivo.",
+    };
+  }
+
+  return { user: signed.user, anonymousError: null };
+}
