@@ -445,6 +445,10 @@ textarea {
   background: #fffaf3;
 }
 
+.feeling-panel {
+  margin-top: 18px;
+}
+
 .banner {
   background: #f4e4d8;
   border-color: #e4c3b0;
