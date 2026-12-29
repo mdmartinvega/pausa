@@ -14,6 +14,7 @@ import {
   type AuthNoticeKind,
 } from "./lib/auth";
 import { formatHeaderDate, formatJournalDate, localHHMM, localISODate } from "./lib/dates";
+import { SHOW_ACCOUNT_UI } from "./lib/flags";
 import {
   clearLegacyGestureOverride,
   loadOrCreateDailyGesture,
@@ -35,7 +36,8 @@ import {
   sortPauses,
 } from "./lib/storage";
 import {
-  getSessionUser,
+  accountEmail,
+  ensureSessionUser,
   getSupabase,
   isSupabaseConfigured,
   journalFromRow,
@@ -48,6 +50,9 @@ import {
 import {
   disablePush,
   enablePush,
+  friendlyPushError,
+  requestPushPermissionFromGesture,
+  resyncPushSubscription,
   resolvePushUiState,
   showTestPushNotification,
   type PushUiState,
@@ -91,6 +96,7 @@ interface AppState {
   authBusy: boolean;
   userEmail: string | null;
   userId: string | null;
+  sessionNotice: string | null;
   syncMessage: string;
   installEvent: BeforeInstallPromptEvent | null;
   showInstall: boolean;
@@ -120,6 +126,7 @@ let breathTimer: number | null = null;
 let alarmTimer: number | null = null;
 let midnightTimer: number | null = null;
 let authFocusTarget: "otp" | "email" | null = null;
+let hydratingSession = false;
 
 function currentGesture(): Gesture {
   return GESTURES.find((gesture) => gesture.id === state.gestureId) ?? GESTURES[0];
@@ -429,6 +436,7 @@ function renderAuthFeedback(): string {
 }
 
 function renderAuth(): string {
+  if (!SHOW_ACCOUNT_UI) return "";
   if (!isSupabaseConfigured()) {
     return `<p class="auth-status">Tus datos se guardan en este dispositivo. Cuando conectes Supabase, podrás sincronizarlos con tu cuenta.</p>`;
   }
@@ -596,7 +604,10 @@ function pushStatusCopy(pushState: PushUiState): string {
     return "En iPhone, primero añade Pausa a la pantalla de inicio. Luego ábrela desde ese icono para activar los avisos.";
   }
   if (pushState === "needs-session") {
-    return "Entra con tu cuenta para activar los avisos con la app cerrada. Mientras tanto, Pausa sigue funcionando en este dispositivo.";
+    return (
+      state.sessionNotice ||
+      "Todavía no se pueden activar los avisos con la app cerrada. Pausa sigue funcionando en este dispositivo."
+    );
   }
   if (pushState === "blocked") {
     return "Los avisos están bloqueados en este navegador. Actívalos en los ajustes del sitio o del sistema.";
@@ -617,7 +628,11 @@ function renderClosedAppNotice(): string {
       <h2>¿Y si no tienes Pausa abierta?</h2>
       <p class="section-copy">Si Pausa está abierta, la alarma suave suena dentro de la app. Para que el aviso llegue también con la app cerrada, activa los avisos push. En iPhone hace falta tener Pausa en la pantalla de inicio.</p>
       <p class="push-status">${escapeHtml(pushStatusCopy(state.pushState))}</p>
-      ${state.pushMessage ? `<p class="auth-feedback ${state.pushState === "active" ? "success" : "info"}" role="status">${escapeHtml(state.pushMessage)}</p>` : ""}
+      ${
+        state.pushMessage
+          ? `<p class="auth-feedback ${state.pushState === "active" && !state.pushMessage.startsWith("No se") ? "success" : "error"}" role="status">${escapeHtml(state.pushMessage)}</p>`
+          : ""
+      }
       <div class="row">
         ${
           canTogglePush
@@ -739,7 +754,7 @@ function render(): void {
         <div class="brand">Pausa</div>
         <h1 class="date">${escapeHtml(formatHeaderDate())}</h1>
         <p class="motto">Menos prisa. Más humanidad.</p>
-        <div class="auth-slot">${renderAuth()}</div>
+        ${SHOW_ACCOUNT_UI ? `<div class="auth-slot">${renderAuth()}</div>` : ""}
       </header>
 
       <section class="card">
@@ -1032,7 +1047,7 @@ async function completeAuthCallback(): Promise<void> {
   const callback = readAuthCallback();
   if (!callback.pending && !callback.error) return;
 
-  state.authOpen = true;
+  if (SHOW_ACCOUNT_UI) state.authOpen = true;
   if (callback.error) {
     setAuthNotice(friendlyAuthError(callback.error), "error");
     clearAuthCallbackFromUrl();
@@ -1080,30 +1095,131 @@ async function refreshPushState(): Promise<void> {
 }
 
 async function hydrateSession(): Promise<void> {
+  if (hydratingSession) return;
+  hydratingSession = true;
   try {
-    const { user } = await getSessionUser();
+    const { user, anonymousError } = await ensureSessionUser();
     state.userId = user?.id ?? null;
-    state.userEmail = user?.email ?? null;
+    state.userEmail = accountEmail(user);
+    state.sessionNotice = anonymousError;
     applyDailyGesture();
     await refreshPushState();
+    if (anonymousError && !state.pushMessage) {
+      state.pushMessage = anonymousError;
+    }
     if (user) {
-      state.authOpen = true;
+      if (SHOW_ACCOUNT_UI && state.userEmail) state.authOpen = true;
       await syncNow();
+      const resyncError = await resyncPushSubscription(user.id);
+      if (resyncError) {
+        state.pushMessage = resyncError;
+      }
+      await refreshPushState();
+      render();
       return;
     }
-  } catch {
+  } catch (error) {
+    console.error("No se pudo preparar la sesión de Pausa.", error);
     state.userId = null;
     state.userEmail = null;
+    state.sessionNotice =
+      "Todavía no se pueden activar los avisos con la app cerrada. Pausa sigue funcionando en este dispositivo.";
+    state.pushMessage = state.sessionNotice;
     applyDailyGesture();
     await refreshPushState();
+  } finally {
+    hydratingSession = false;
   }
   render();
+}
+
+async function handleTogglePush(): Promise<void> {
+  if (state.pushBusy) {
+    state.pushMessage = "Espera un momento: todavía se está guardando el aviso.";
+    render();
+    return;
+  }
+
+  const enabling = state.pushState !== "active";
+  if (!enabling) {
+    if (!state.userId) {
+      state.pushMessage =
+        state.sessionNotice ||
+        "Todavía no se pueden activar los avisos con la app cerrada. Pausa sigue funcionando en este dispositivo.";
+      render();
+      return;
+    }
+    state.pushBusy = true;
+    state.pushMessage = "";
+    render();
+    try {
+      const nextState = await disablePush(state.userId);
+      state.pushState = nextState;
+      state.pushMessage = "Avisos con la app cerrada desactivados.";
+    } catch (error) {
+      console.error("No se pudieron desactivar los avisos push.", error);
+      state.pushMessage = friendlyPushError(error);
+    } finally {
+      state.pushBusy = false;
+      render();
+    }
+    return;
+  }
+
+  if (state.pushState === "needs-install" || state.pushState === "unsupported" || state.pushState === "missing-config") {
+    state.pushMessage = pushStatusCopy(state.pushState);
+    render();
+    return;
+  }
+  if (state.pushState === "blocked") {
+    state.pushMessage = pushStatusCopy("blocked");
+    render();
+    return;
+  }
+  if (!state.userId) {
+    state.pushMessage =
+      state.sessionNotice ||
+      "Todavía no se pueden activar los avisos con la app cerrada. Pausa sigue funcionando en este dispositivo.";
+    render();
+    return;
+  }
+
+  // iOS ignora el permiso si hay cualquier espera antes de esta llamada.
+  const permissionPromise = requestPushPermissionFromGesture();
+  const userId = state.userId;
+  state.pushBusy = true;
+  state.pushMessage = "";
+  render();
+
+  try {
+    const permission = await permissionPromise;
+    const nextState = await enablePush(userId, permission);
+    state.pushState = nextState;
+    if (nextState === "active") {
+      state.pushMessage = "Listo. Aunque cierres Pausa, te avisaremos a la hora de cada pausa.";
+    } else if (nextState === "blocked") {
+      state.pushMessage = "Permiso denegado. Los avisos están bloqueados en este dispositivo.";
+    } else {
+      state.pushMessage = pushStatusCopy(nextState);
+    }
+  } catch (error) {
+    console.error("No se pudieron activar los avisos push.", error);
+    state.pushMessage = friendlyPushError(error);
+    await refreshPushState();
+  } finally {
+    state.pushBusy = false;
+    render();
+  }
 }
 
 function onClick(event: Event): void {
   const target = (event.target as HTMLElement).closest<HTMLElement>("[data-action]");
   if (!target) return;
   const action = target.dataset.action;
+  if (action === "toggle-push") {
+    void handleTogglePush();
+    return;
+  }
   void unlockAudio();
 
   if (action === "done") {
@@ -1215,31 +1331,23 @@ function onClick(event: Event): void {
     return;
   }
   if (action === "enable-notifications") {
-    if (!("Notification" in window)) return;
-    void Notification.requestPermission().then(() => render());
-    return;
-  }
-  if (action === "toggle-push") {
-    if (!state.userId || state.pushBusy) return;
-    state.pushBusy = true;
-    state.pushMessage = "";
-    render();
-    const userId = state.userId;
-    const enabling = state.pushState !== "active";
-    void (enabling ? enablePush(userId) : disablePush(userId))
-      .then(async (nextState) => {
-        state.pushState = nextState;
-        state.pushMessage = nextState === "active"
-          ? "Listo. Aunque cierres Pausa, te avisaremos a la hora de cada pausa."
-          : nextState === "inactive"
-            ? "Avisos con la app cerrada desactivados."
-            : "";
+    if (!("Notification" in window)) {
+      state.pushMessage = "Este navegador no puede pedir permiso de notificaciones.";
+      render();
+      return;
+    }
+    void Notification.requestPermission()
+      .then((permission) => {
+        if (permission === "denied") {
+          state.pushMessage = "Permiso denegado. Las notificaciones del navegador están bloqueadas.";
+        } else if (permission !== "granted") {
+          state.pushMessage = "No se concedió el permiso de notificaciones.";
+        }
+        render();
       })
-      .catch(() => {
-        state.pushMessage = "No se pudo actualizar el aviso push. Inténtalo de nuevo.";
-      })
-      .finally(() => {
-        state.pushBusy = false;
+      .catch((error: unknown) => {
+        console.error("No se pudo pedir el permiso de notificaciones.", error);
+        state.pushMessage = friendlyPushError(error);
         render();
       });
     return;
@@ -1329,11 +1437,13 @@ function onClick(event: Event): void {
     return;
   }
   if (action === "toggle-auth") {
+    if (!SHOW_ACCOUNT_UI) return;
     state.authOpen = !state.authOpen;
     render();
     return;
   }
   if (action === "auth-mode") {
+    if (!SHOW_ACCOUNT_UI) return;
     const mode = target.dataset.mode;
     if (mode !== "signin" && mode !== "signup" && mode !== "otp") return;
     readAuthFields();
@@ -1364,14 +1474,16 @@ function onClick(event: Event): void {
     return;
   }
   if (action === "sign-out") {
+    if (!SHOW_ACCOUNT_UI) return;
     const supabase = getSupabase();
     void supabase?.auth.signOut().then(() => {
       state.userEmail = null;
       state.userId = null;
+      state.sessionNotice = null;
       state.syncMessage = "";
       resetOtpStep();
       applyDailyGesture();
-      render();
+      void hydrateSession();
     });
     return;
   }
@@ -1415,6 +1527,7 @@ function onSubmit(event: Event): void {
   }
   if (form.dataset.form === "auth") {
     event.preventDefault();
+    if (!SHOW_ACCOUNT_UI) return;
     void handleAuth();
   }
 }
@@ -1472,6 +1585,7 @@ export function mountApp(container: HTMLElement): void {
     authBusy: false,
     userEmail: null,
     userId: null,
+    sessionNotice: null,
     syncMessage: "",
     installEvent: null,
     showInstall: !isStandalone() && !isInstallDismissed(),
@@ -1482,7 +1596,7 @@ export function mountApp(container: HTMLElement): void {
   };
 
   const callback = readAuthCallback();
-  if (callback.pending || callback.error) {
+  if (SHOW_ACCOUNT_UI && (callback.pending || callback.error)) {
     state.authOpen = true;
   }
 
@@ -1500,6 +1614,7 @@ export function mountApp(container: HTMLElement): void {
   const supabase = getSupabase();
   supabase?.auth.onAuthStateChange((event) => {
     if (event === "TOKEN_REFRESHED" || event === "INITIAL_SESSION") return;
+    if (hydratingSession) return;
     void hydrateSession();
   });
 
