@@ -39,12 +39,24 @@ export function saveData(data: AppData): void {
   writeJSON(DATA_KEY, data);
 }
 
-export function isInstallDismissed(): boolean {
-  return localStorage.getItem(INSTALL_KEY) === "1";
+const INSTALL_DISMISS_MS = 7 * 24 * 60 * 60 * 1000;
+
+export function isInstallDismissed(now = Date.now()): boolean {
+  const raw = localStorage.getItem(INSTALL_KEY);
+  if (!raw) return false;
+  // El valor antiguo "1" ocultaba el aviso para siempre; ahora vuelve a mostrarse.
+  if (raw === "1") return false;
+  const dismissedAt = Number(raw);
+  if (!Number.isFinite(dismissedAt)) return false;
+  return now - dismissedAt < INSTALL_DISMISS_MS;
 }
 
-export function dismissInstall(): void {
-  localStorage.setItem(INSTALL_KEY, "1");
+export function dismissInstall(now = Date.now()): void {
+  localStorage.setItem(INSTALL_KEY, String(now));
+}
+
+export function clearInstallDismissed(): void {
+  localStorage.removeItem(INSTALL_KEY);
 }
 
 export function isSoundEnabled(): boolean {

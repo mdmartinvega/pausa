@@ -105,7 +105,7 @@ En iPhone, los avisos con la app cerrada solo funcionan si Pausa está añadida 
 - Guía de respiración de un minuto.
 - Tarjeta para compartir el gesto del día (historia 1080×1920 o cuadrada 1080×1080), generada en el dispositivo y lista para Instagram o WhatsApp.
 - Modo local con `localStorage` y sincronización con una sesión anónima de Supabase, incluidos los intereses de los gestos cuando existe la tabla `gesture_preferences`. La interfaz de entrar, crear cuenta, código al correo y cerrar sesión está oculta; se puede volver a mostrar con `SHOW_ACCOUNT_UI` en `src/lib/flags.ts` o con `VITE_SHOW_LOGIN=true`.
-- Manifest, iconos, service worker y aviso de instalación para Android e iOS.
+- Manifest, iconos, service worker y aviso de instalación para Android e iOS. Si alguien llega desde Instagram, Facebook u otro navegador integrado, Pausa explica cómo abrirla en Safari o Chrome; en el navegador normal muestra cómo añadirla a la pantalla de inicio.
 
 ## Scripts
 
