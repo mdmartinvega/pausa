@@ -1,8 +1,8 @@
+import { preservedArrivalUrl } from "./attribution";
 import { clearInstallDismissed, dismissInstall, isInstallDismissed } from "./storage";
 
 const IN_APP_SESSION_KEY = "pausa.inAppInstallHidden.v1";
 const INSTALLED_TRACK_KEY = "pausa.appInstalledTracked.v1";
-const CANONICAL_ORIGIN = "https://toma-una-pausa.vercel.app";
 
 export type InAppBrowserId =
   | "instagram"
@@ -125,10 +125,7 @@ export function preferredSystemBrowser(env = readInstallHelpEnv()): "Safari" | "
 }
 
 export function installShareUrl(search = typeof window === "undefined" ? "" : window.location.search): string {
-  const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
-  const source = params.get("utm_source")?.trim();
-  if (!source) return CANONICAL_ORIGIN;
-  return `${CANONICAL_ORIGIN}?utm_source=${encodeURIComponent(source)}`;
+  return preservedArrivalUrl(search);
 }
 
 export function chromeIntentUrl(shareUrl = installShareUrl()): string {

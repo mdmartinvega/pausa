@@ -1,3 +1,4 @@
+import { shareLandingUrl } from "./lib/attribution";
 import { formatJournalDate, localISODate } from "./lib/dates";
 
 export type ShareCardFormat = "story" | "square";
@@ -28,7 +29,6 @@ interface ShareModalState {
 }
 
 const SITE_HOST = "toma-una-pausa.vercel.app";
-const SITE_URL = `https://${SITE_HOST}`;
 const STORY_SIZE = { width: 1080, height: 1920 };
 const SQUARE_SIZE = { width: 1080, height: 1080 };
 
@@ -75,9 +75,9 @@ function gestureForShare(text: string): string {
   return text.trim().replace(/[.!?…]+$/u, "");
 }
 
-export function shareMessage(payload: ShareCardPayload): string {
+export function shareMessage(payload: ShareCardPayload, medium = "texto"): string {
   const lead = isTodayPayload(payload) ? "Hoy mi pausa fue" : "Mi pausa fue";
-  return `${lead}: ${gestureForShare(payload.gestureText)}. Menos prisa, más humanidad 💛 ${SITE_HOST}`;
+  return `${lead}: ${gestureForShare(payload.gestureText)}. Menos prisa, más humanidad 💛 ${shareLandingUrl(medium)}`;
 }
 
 function cardAltText(payload: ShareCardPayload): string {
@@ -578,7 +578,7 @@ function closeShareModal(): void {
 }
 
 function whatsappHref(payload: ShareCardPayload): string {
-  return `https://wa.me/?text=${encodeURIComponent(shareMessage(payload))}`;
+  return `https://wa.me/?text=${encodeURIComponent(shareMessage(payload, "whatsapp"))}`;
 }
 
 function renderModal(): void {
@@ -702,12 +702,12 @@ async function openShareModal(payload: ShareCardPayload, opener: HTMLElement | n
 async function shareNative(payload: ShareCardPayload, format: ShareCardFormat): Promise<boolean> {
   const card = cardCache.get(payloadKey(payload, format));
   if (!card || !canShareFiles(card.file)) return false;
-  const text = shareMessage(payload);
+  const text = shareMessage(payload, "nativo");
   try {
     await navigator.share({
       files: [card.file],
       text,
-      url: SITE_URL,
+      url: shareLandingUrl("nativo"),
       title: "Pausa",
     });
     return true;
@@ -764,7 +764,7 @@ async function onShareAction(event: Event, action: string): Promise<void> {
   }
   if (action === "copy") {
     try {
-      await navigator.clipboard.writeText(shareMessage(modalState.payload));
+      await navigator.clipboard.writeText(shareMessage(modalState.payload, "texto"));
       modalState.copied = true;
       modalState.status = "Texto copiado.";
     } catch {

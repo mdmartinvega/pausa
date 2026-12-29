@@ -1,4 +1,4 @@
-import { track } from "@vercel/analytics";
+import { track } from "./lib/analytics";
 import { GESTURE_CONTEXTS, contextLabel, type GestureContextId } from "./data/contexts";
 import { FEELING_CHIPS, GESTURES, type Gesture } from "./data/gestures";
 import { playBreathCue, playSoftChime, unlockAudio } from "./lib/audio";
@@ -82,6 +82,7 @@ import {
   type PushUiState,
 } from "./lib/push";
 import type { BreathingPause, JournalEntry } from "./lib/types";
+import { captureArrivalFromLocation, recordVisitArrival } from "./lib/attribution";
 import { erasePersonalData } from "./lib/eraseData";
 import { PRIVACY_PATH, routeFromPath, titleForRoute } from "./lib/legal";
 import { renderLegalNoticePage, renderPrivacyPage, renderSiteFooter } from "./legal-pages";
@@ -1870,6 +1871,7 @@ function onInput(event: Event): void {
 
 export function mountApp(container: HTMLElement): void {
   root = container;
+  captureArrivalFromLocation();
   clearLegacyGestureOverride();
   const data = loadData();
   const today = localISODate();
@@ -1986,6 +1988,7 @@ export function mountApp(container: HTMLElement): void {
   }
 
   render();
+  recordVisitArrival();
   void completeAuthCallback().then(() => {
     if (!readAuthCallback().pending) void hydrateSession();
   });
