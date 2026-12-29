@@ -242,19 +242,22 @@ function drawCard(ctx: CanvasRenderingContext2D, payload: ShareCardPayload, form
 
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
+  ctx.letterSpacing = "0px";
 
   let y = cardY + (story ? 108 : 86);
 
   ctx.fillStyle = COLORS.terracottaDeep;
   ctx.font = story ? '700 34px Inter, "Segoe UI", sans-serif' : '700 28px Inter, "Segoe UI", sans-serif';
-  ctx.letterSpacing = "0.18em";
+  ctx.letterSpacing = "0.12em";
   ctx.fillText("PAUSA", centerX, y);
-  ctx.letterSpacing = "0";
+  ctx.letterSpacing = "0px";
 
   y += story ? 58 : 48;
   ctx.fillStyle = COLORS.muted;
   ctx.font = story ? '400 34px "Noto Serif", Georgia, serif' : '400 28px "Noto Serif", Georgia, serif';
+  ctx.letterSpacing = "0.02em";
   ctx.fillText(dateLabel, centerX, y);
+  ctx.letterSpacing = "0px";
 
   y += story ? 34 : 28;
   ctx.strokeStyle = COLORS.line;
@@ -265,6 +268,7 @@ function drawCard(ctx: CanvasRenderingContext2D, payload: ShareCardPayload, form
   ctx.stroke();
   const headerBottom = y;
 
+  ctx.letterSpacing = "0px";
   const gestureFit = fitWrappedLines(
     ctx,
     payload.gestureText,
@@ -274,6 +278,7 @@ function drawCard(ctx: CanvasRenderingContext2D, payload: ShareCardPayload, form
     story ? 40 : 32,
     (size) => `400 ${size}px "Noto Serif", Georgia, serif`,
   );
+  ctx.letterSpacing = "0.015em";
   const feelingFit = feeling
     ? fitWrappedLines(
         ctx,
@@ -285,6 +290,7 @@ function drawCard(ctx: CanvasRenderingContext2D, payload: ShareCardPayload, form
         (size) => `italic 400 ${size}px "Noto Serif", Georgia, serif`,
       )
     : null;
+  ctx.letterSpacing = "0px";
 
   const leadGap = story ? 78 : 64;
   const gestureGap = story ? 78 : 60;
@@ -307,14 +313,17 @@ function drawCard(ctx: CanvasRenderingContext2D, payload: ShareCardPayload, form
   y += leadGap;
   ctx.fillStyle = COLORS.terracotta;
   ctx.font = story ? 'italic 400 42px "Noto Serif", Georgia, serif' : 'italic 400 34px "Noto Serif", Georgia, serif';
+  ctx.letterSpacing = "0.015em";
   ctx.fillText(pauseLead(payload), centerX, y);
 
   y += gestureGap;
   ctx.fillStyle = COLORS.ink;
   ctx.font = `400 ${gestureFit.size}px "Noto Serif", Georgia, serif`;
+  ctx.letterSpacing = "0px";
   y = drawCenteredLines(ctx, gestureFit.lines, centerX, y, gestureFit.lineHeight);
 
   y += categoryGap;
+  ctx.letterSpacing = "0px";
   ctx.font = story ? '600 28px Inter, "Segoe UI", sans-serif' : '600 24px Inter, "Segoe UI", sans-serif';
   const pillPadX = 28;
   const pillW = Math.max(160, ctx.measureText(category).width + pillPadX * 2);
@@ -332,14 +341,17 @@ function drawCard(ctx: CanvasRenderingContext2D, payload: ShareCardPayload, form
     y = pillY + pillH + feelingGap;
     ctx.fillStyle = COLORS.muted;
     ctx.font = `italic 400 ${feelingFit.size}px "Noto Serif", Georgia, serif`;
+    ctx.letterSpacing = "0.015em";
     drawCenteredLines(ctx, feelingFit.lines, centerX, y, feelingFit.lineHeight);
   }
 
   ctx.fillStyle = COLORS.muted;
   ctx.font = story ? 'italic 400 32px "Noto Serif", Georgia, serif' : 'italic 400 26px "Noto Serif", Georgia, serif';
+  ctx.letterSpacing = "0.015em";
   ctx.fillText("Menos prisa. Más humanidad.", centerX, footerY);
   ctx.fillStyle = COLORS.terracottaDeep;
   ctx.font = story ? '600 26px Inter, "Segoe UI", sans-serif' : '600 22px Inter, "Segoe UI", sans-serif';
+  ctx.letterSpacing = "0px";
   ctx.fillText(SITE_HOST, centerX, footerY + (story ? 46 : 40));
 }
 
