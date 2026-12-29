@@ -1,7 +1,9 @@
-const CACHE = "pausa-shell-v7";
+const CACHE = "pausa-shell-v8";
 const PRECACHE = [
   "/",
   "/index.html",
+  "/privacidad",
+  "/aviso-legal",
   "/manifest.webmanifest",
   "/favicon.ico",
   "/favicon.png",
@@ -20,7 +22,9 @@ const PRECACHE = [
 ];
 
 function isAppShellNavigation(request, url) {
-  return request.mode === "navigate" && (url.pathname === "/" || url.pathname === "/index.html");
+  if (request.mode !== "navigate") return false;
+  const path = url.pathname.replace(/\/+$/, "") || "/";
+  return path === "/" || path === "/index.html" || path === "/privacidad" || path === "/aviso-legal";
 }
 
 self.addEventListener("install", (event) => {

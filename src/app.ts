@@ -82,6 +82,9 @@ import {
   type PushUiState,
 } from "./lib/push";
 import type { BreathingPause, JournalEntry } from "./lib/types";
+import { erasePersonalData } from "./lib/eraseData";
+import { PRIVACY_PATH, routeFromPath, titleForRoute } from "./lib/legal";
+import { renderLegalNoticePage, renderPrivacyPage, renderSiteFooter } from "./legal-pages";
 import { preloadShareCard, requestShare, type ShareCardPayload } from "./share-card";
 
 type BreathPhase = "inhale" | "hold" | "exhale";
@@ -135,6 +138,10 @@ interface AppState {
   interests: InterestPrefs;
   interestsOpen: boolean;
   interestDraft: GestureContextId[];
+  confirmErase: boolean;
+  eraseBusy: boolean;
+  eraseMessage: string;
+  eraseNoticeKind: AuthNoticeKind;
 }
 
 const PRESETS = [
@@ -774,6 +781,7 @@ function renderClosedAppNotice(): string {
             : ""
           : `<p class="empty">Activa al menos un momento para programar una pausa. Los avisos push usarán esos horarios.</p>`
       }
+      <p class="legal-hint">Si activas los avisos, guardamos la suscripción técnica de este dispositivo. <a href="${PRIVACY_PATH}" data-route>Más sobre privacidad</a></p>
     </section>
   `;
 }
@@ -868,7 +876,50 @@ function gestureKicker(gesture: Gesture): string {
   return context ? `${base} · ${context}` : base;
 }
 
+function currentRoute() {
+  return routeFromPath(window.location.pathname);
+}
+
+function renderLegal(route: "privacy" | "legal"): void {
+  document.title = titleForRoute(route);
+  root.innerHTML = `
+    <div class="shell">
+      <header class="topbar">
+        <a class="brand brand-link" href="/" data-route>Pausa</a>
+        <p class="motto">Menos prisa. Más humanidad.</p>
+      </header>
+      ${
+        route === "privacy"
+          ? renderPrivacyPage({
+              confirmErase: state.confirmErase,
+              eraseBusy: state.eraseBusy,
+              eraseMessage: state.eraseMessage,
+              eraseNoticeKind: state.eraseNoticeKind,
+            })
+          : renderLegalNoticePage()
+      }
+      ${renderSiteFooter()}
+    </div>
+  `;
+}
+
+function navigateTo(path: string): void {
+  const next = path === "/" ? "/" : path.replace(/\/+$/, "") || "/";
+  if (window.location.pathname !== next) {
+    window.history.pushState({}, "", next);
+  }
+  window.scrollTo(0, 0);
+  render();
+}
+
 function render(): void {
+  const route = currentRoute();
+  if (route === "privacy" || route === "legal") {
+    renderLegal(route);
+    return;
+  }
+
+  document.title = titleForRoute("home");
   const gesture = currentGesture();
   root.innerHTML = `
     <div class="shell">
@@ -898,7 +949,7 @@ function render(): void {
       ${renderPauses()}
       ${renderClosedAppNotice()}
       ${renderJournal()}
-      <footer class="footer">Sin likes, sin seguidores, sin prisa. Solo un gesto al día.</footer>
+      ${renderSiteFooter()}
     </div>
     ${renderBreathing()}
     ${renderInterestsOverlay()}
@@ -1341,12 +1392,58 @@ async function handleTogglePush(): Promise<void> {
   }
 }
 
+async function handleEraseData(): Promise<void> {
+  if (state.eraseBusy) return;
+  state.eraseBusy = true;
+  state.eraseMessage = "";
+  render();
+  const result = await erasePersonalData(state.userId);
+  state.eraseBusy = false;
+  state.eraseMessage = result.message;
+  state.eraseNoticeKind = result.ok ? "success" : "error";
+  if (!result.ok) {
+    render();
+    return;
+  }
+  state.confirmErase = false;
+  render();
+  window.setTimeout(() => {
+    window.location.assign("/");
+  }, 1100);
+}
+
 function onClick(event: Event): void {
+  const routeLink = (event.target as HTMLElement).closest<HTMLAnchorElement>("a[data-route]");
+  if (routeLink) {
+    const href = routeLink.getAttribute("href");
+    if (href && href.startsWith("/")) {
+      event.preventDefault();
+      navigateTo(href);
+      return;
+    }
+  }
+
   const target = (event.target as HTMLElement).closest<HTMLElement>("[data-action]");
   if (!target) return;
   const action = target.dataset.action;
   if (action === "toggle-push") {
     void handleTogglePush();
+    return;
+  }
+  if (action === "ask-erase-data") {
+    state.confirmErase = true;
+    state.eraseMessage = "";
+    render();
+    return;
+  }
+  if (action === "cancel-erase-data") {
+    state.confirmErase = false;
+    state.eraseMessage = "";
+    render();
+    return;
+  }
+  if (action === "confirm-erase-data") {
+    void handleEraseData();
     return;
   }
   void unlockAudio();
@@ -1826,6 +1923,10 @@ export function mountApp(container: HTMLElement): void {
     interests,
     interestsOpen: !interests.decided && !detectInAppBrowser(),
     interestDraft: [...interests.contexts],
+    confirmErase: false,
+    eraseBusy: false,
+    eraseMessage: "",
+    eraseNoticeKind: "info",
   };
 
   const callback = readAuthCallback();
@@ -1890,6 +1991,10 @@ export function mountApp(container: HTMLElement): void {
   });
   void refreshPushState().then(() => render());
   openBreathingFromLink();
+
+  window.addEventListener("popstate", () => {
+    render();
+  });
 
   window.addEventListener("beforeunload", () => {
     if (alarmTimer !== null) window.clearInterval(alarmTimer);
