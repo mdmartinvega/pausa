@@ -48,9 +48,15 @@ export function interestsPrefKey(prefs: InterestPrefs): string {
   return [...prefs.contexts].sort().join(",");
 }
 
+function prefsTimestamp(value: string): number {
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
 export function mergeInterestPrefs(local: InterestPrefs, remote: InterestPrefs): InterestPrefs {
   if (!remote.decided && !remote.updatedAt) return local;
   if (!local.decided && !local.updatedAt) return remote;
-  if (remote.updatedAt > local.updatedAt) return remote;
+  // Comparar instantes, no cadenas: Supabase puede devolver +00:00 y el cliente usa Z.
+  if (prefsTimestamp(remote.updatedAt) > prefsTimestamp(local.updatedAt)) return remote;
   return local;
 }
