@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "2.121.0",
+    "@vercel/analytics": "2.0.1",
     "web-push": "4.0.0"
   },
   "devDependencies": {
