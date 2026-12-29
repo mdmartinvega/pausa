@@ -938,13 +938,15 @@ function render(): void {
         <p class="gesture-text">${escapeHtml(gesture.text)}</p>
         <p class="subtext">Menos de cinco minutos. Fuera de la pantalla.</p>
         <button class="text-link" data-action="open-interests">Personalizar mis gestos</button>
-        ${renderFeeling()}
-        <div class="actions">
+        ${
+          state.feeling
+            ? renderFeeling()
+            : `<div class="actions">
           <button class="primary" data-action="done">Hecho</button>
           <button class="ghost" data-action="another">Otro gesto</button>
           <button class="soft" data-action="breathe">Respirar un momento</button>
-          <button class="ghost" data-action="share-pause">Compartir mi pausa</button>
-        </div>
+        </div>`
+        }
       </section>
 
       ${renderPauses()}
@@ -1455,7 +1457,7 @@ function onClick(event: Event): void {
     render();
     return;
   }
-  if (action === "share-pause" || action === "share-feeling") {
+  if (action === "share-feeling") {
     void requestShare(todaySharePayload(), target);
     return;
   }
