@@ -31,9 +31,21 @@ import {
 } from "./lib/interests";
 import { createId } from "./lib/ids";
 import {
-  dismissInstall,
+  copyInstallShareUrl,
+  detectInAppBrowser,
+  hideInAppHelpThisVisit,
+  installHelpContext,
+  isIosDevice as isIosHelpDevice,
+  isStandaloneDisplay,
+  markAppInstalledTracked,
+  renderInstallHelp,
+  revealInstallGuide,
+  shouldShowInstallHelp,
+  shouldTrackAppInstalled,
+  dismissInstallGuide,
+} from "./lib/install-help";
+import {
   hasMigrated,
-  isInstallDismissed,
   isSoundEnabled,
   loadData,
   loadFiredAlarms,
@@ -115,7 +127,11 @@ interface AppState {
   syncMessage: string;
   installEvent: BeforeInstallPromptEvent | null;
   showInstall: boolean;
+  installGuideForced: boolean;
   copied: boolean;
+  copiedInstallLink: boolean;
+  installLinkFallback: boolean;
+  installHelpTracked: boolean;
   pushState: PushUiState;
   pushMessage: string;
   pushBusy: boolean;
@@ -198,21 +214,6 @@ function journalCountLabel(count: number): string {
   if (count === 0) return "0 gestos";
   if (count === 1) return "1 gesto";
   return `${count} gestos`;
-}
-
-function isStandalone(): boolean {
-  return (
-    window.matchMedia("(display-mode: standalone)").matches ||
-    Boolean((navigator as Navigator & { standalone?: boolean }).standalone)
-  );
-}
-
-function isIosSafari(): boolean {
-  const ua = navigator.userAgent;
-  const iOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  const webkit = /WebKit/.test(ua);
-  const crios = /CriOS|FxiOS|EdgiOS/.test(ua);
-  return iOS && webkit && !crios;
 }
 
 function escapeHtml(value: string): string {
@@ -445,32 +446,33 @@ function refreshDay(): void {
   render();
 }
 
+function refreshInstallVisibility(): void {
+  state.showInstall = shouldShowInstallHelp({
+    hasInstallPrompt: Boolean(state.installEvent),
+    force: state.installGuideForced,
+  });
+}
+
 function renderInstall(): string {
   if (!state.showInstall) return "";
-  if (state.installEvent) {
-    return `
-      <aside class="install" role="dialog" aria-label="Instalar Pausa">
-        <div class="install-head">
-          <strong>Instala Pausa en tu móvil</strong>
-          <button class="icon-btn" data-action="dismiss-install" aria-label="Cerrar aviso de instalación">×</button>
-        </div>
-        <p>Ábrela como una app, a pantalla completa, sin la barra del navegador.</p>
-        <button class="primary" data-action="install-app">Instalar Pausa</button>
-      </aside>
-    `;
-  }
-  if (isIosSafari()) {
-    return `
-      <aside class="install" role="dialog" aria-label="Instalar Pausa en iPhone">
-        <div class="install-head">
-          <strong>Añade Pausa a tu pantalla de inicio</strong>
-          <button class="icon-btn" data-action="dismiss-install" aria-label="Cerrar aviso de instalación">×</button>
-        </div>
-        <p>1. Toca Compartir en Safari.<br />2. Elige Añadir a pantalla de inicio.</p>
-      </aside>
-    `;
-  }
-  return "";
+  return renderInstallHelp({
+    hasInstallPrompt: Boolean(state.installEvent),
+    copiedLink: state.copiedInstallLink,
+    copyFailed: state.installLinkFallback,
+  });
+}
+
+function trackInstallHelpView(): void {
+  if (!state.showInstall || state.installHelpTracked) return;
+  if (!renderInstall()) return;
+  state.installHelpTracked = true;
+  track("ayuda_instalacion_vista", { contexto: installHelpContext() });
+}
+
+function trackAppInstalled(): void {
+  if (!shouldTrackAppInstalled()) return;
+  markAppInstalledTracked();
+  track("app_instalada");
 }
 
 function authModeCopy(mode: AuthMode): { intro: string; submit: string; busy: string } {
@@ -741,6 +743,11 @@ function renderClosedAppNotice(): string {
       <p class="section-copy">Si Pausa está abierta, la alarma suave suena dentro de la app. Para que el aviso llegue también con la app cerrada, activa los avisos push. En iPhone hace falta tener Pausa en la pantalla de inicio.</p>
       <p class="push-status">${escapeHtml(pushStatusCopy(state.pushState))}</p>
       ${
+        isIosHelpDevice() && !isStandaloneDisplay()
+          ? `<button class="text-link install-guide-link" data-action="show-install-guide">Cómo instalar Pausa</button>`
+          : ""
+      }
+      ${
         state.pushMessage
           ? `<p class="auth-feedback ${state.pushState === "active" && !state.pushMessage.startsWith("No se") ? "success" : "error"}" role="status">${escapeHtml(state.pushMessage)}</p>`
           : ""
@@ -949,6 +956,7 @@ function render(): void {
   `;
   restoreAuthFocus();
   preloadShareCard(todaySharePayload());
+  trackInstallHelpView();
 }
 
 function todaySharePayload(): ShareCardPayload {
@@ -1777,7 +1785,10 @@ function onClick(event: Event): void {
   }
   if (action === "dismiss-install") {
     state.showInstall = false;
-    dismissInstall();
+    state.installGuideForced = false;
+    if (detectInAppBrowser()) hideInAppHelpThisVisit();
+    else dismissInstallGuide();
+    if (!state.interests.decided) state.interestsOpen = true;
     render();
     return;
   }
@@ -1787,8 +1798,30 @@ function onClick(event: Event): void {
     void promptEvent.prompt().then(() => {
       state.installEvent = null;
       state.showInstall = false;
+      state.installGuideForced = false;
       render();
     });
+    return;
+  }
+  if (action === "copy-install-link") {
+    void copyInstallShareUrl().then((copied) => {
+      track("copiar_enlace");
+      state.copiedInstallLink = copied;
+      state.installLinkFallback = !copied;
+      render();
+      window.setTimeout(() => {
+        state.copiedInstallLink = false;
+        render();
+      }, 1800);
+    });
+    return;
+  }
+  if (action === "show-install-guide") {
+    revealInstallGuide();
+    state.installGuideForced = true;
+    refreshInstallVisibility();
+    render();
+    root.querySelector("#guia-instalacion")?.scrollIntoView({ behavior: "smooth", block: "start" });
     return;
   }
   if (action === "dismiss-alarm") {
@@ -1878,13 +1911,17 @@ export function mountApp(container: HTMLElement): void {
     sessionNotice: null,
     syncMessage: "",
     installEvent: null,
-    showInstall: !isStandalone() && !isInstallDismissed(),
+    showInstall: shouldShowInstallHelp({ hasInstallPrompt: false }),
+    installGuideForced: false,
     copied: false,
+    copiedInstallLink: false,
+    installLinkFallback: false,
+    installHelpTracked: false,
     pushState: "missing-config",
     pushMessage: "",
     pushBusy: false,
     interests,
-    interestsOpen: !interests.decided,
+    interestsOpen: !interests.decided && !detectInAppBrowser(),
     interestDraft: [...interests.contexts],
     confirmErase: false,
     eraseBusy: false,
@@ -1904,9 +1941,19 @@ export function mountApp(container: HTMLElement): void {
   window.addEventListener("beforeinstallprompt", (event) => {
     event.preventDefault();
     state.installEvent = event as BeforeInstallPromptEvent;
-    state.showInstall = !isStandalone() && !isInstallDismissed();
+    refreshInstallVisibility();
     render();
   });
+
+  window.addEventListener("appinstalled", () => {
+    trackAppInstalled();
+    state.installEvent = null;
+    state.showInstall = false;
+    state.installGuideForced = false;
+    render();
+  });
+
+  if (isStandaloneDisplay()) trackAppInstalled();
 
   const supabase = getSupabase();
   supabase?.auth.onAuthStateChange((event) => {

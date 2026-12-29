@@ -455,6 +455,78 @@ textarea {
   gap: 10px;
 }
 
+.install-help.in-app {
+  position: sticky;
+  top: calc(8px + var(--safe-top));
+  z-index: 12;
+  background: #fff6ee;
+  border-color: #e4c3b0;
+  box-shadow: var(--shadow);
+}
+
+.install-help strong {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 1.15rem;
+  line-height: 1.35;
+}
+
+.install-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.install-step {
+  display: grid;
+  grid-template-columns: 92px 1fr;
+  gap: 12px;
+  align-items: center;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #fff;
+}
+
+.install-step p,
+.install-note {
+  margin: 0;
+  color: var(--ink);
+  line-height: 1.45;
+  font-size: 0.95rem;
+}
+
+.install-note {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.install-drawing {
+  width: 92px;
+  height: 68px;
+  display: block;
+}
+
+.install-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.install-actions .primary,
+.install-actions .ghost {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.install-guide-link {
+  margin: 0 0 12px;
+}
+
 .install-head {
   display: flex;
   justify-content: space-between;
