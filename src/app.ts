@@ -601,9 +601,9 @@ function renderInterestsPanel(mode: "onboarding" | "edit"): string {
       <div class="chips interest-chips" role="group" aria-label="Ámbitos de tus gestos">
         ${renderInterestChips(selected)}
       </div>
-      <button class="ghost interests-reset" type="button" data-action="clear-interests">Todos los gestos (sin personalizar)</button>
     </div>
     <div class="interests-actions">
+      <button class="ghost interests-reset" type="button" data-action="clear-interests">Todos los gestos (sin personalizar)</button>
       <button class="primary" data-action="save-interests">Guardar</button>
       <button class="ghost" data-action="${skipAction}">${skipLabel}</button>
     </div>
