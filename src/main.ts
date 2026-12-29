@@ -1,5 +1,8 @@
+import { inject } from "@vercel/analytics";
 import "./styles.css";
 import { mountApp } from "./app";
+
+inject({ mode: "auto" });
 
 const root = document.querySelector<HTMLDivElement>("#app");
 if (!root) {
