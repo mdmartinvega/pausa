@@ -222,10 +222,6 @@ button {
   text-underline-offset: 3px;
 }
 
-.text-link:hover {
-  color: var(--terracotta-deep);
-}
-
 .actions,
 .row,
 .chips,
@@ -246,10 +242,6 @@ button {
   color: #fffaf4;
   padding: 12px 18px;
   font-weight: 600;
-}
-
-.primary:hover {
-  background: var(--terracotta-deep);
 }
 
 .soft {
@@ -306,10 +298,12 @@ button {
 }
 
 .chip.active,
-.preset:hover,
-.chip:hover {
+.chip[aria-pressed="true"] {
   border-color: var(--terracotta);
+  background: #f6e4dc;
   color: var(--terracotta-deep);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--terracotta);
 }
 
 .interest-chips {
@@ -360,6 +354,11 @@ button {
 
 .interest-chip {
   padding: 8px 11px;
+}
+
+.interests-reset {
+  width: 100%;
+  margin: 4px 0 8px;
 }
 
 .interests-actions {
@@ -630,10 +629,6 @@ textarea {
   text-underline-offset: 3px;
 }
 
-.auth-link:hover {
-  color: var(--terracotta-deep);
-}
-
 .auth-feedback {
   margin: 0;
   padding: 12px 14px;
@@ -711,5 +706,22 @@ textarea {
 
   .auth-tab {
     width: 100%;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .primary:hover {
+    background: var(--terracotta-deep);
+  }
+
+  .preset:hover,
+  .chip:hover {
+    border-color: var(--terracotta);
+    color: var(--terracotta-deep);
+  }
+
+  .text-link:hover,
+  .auth-link:hover {
+    color: var(--terracotta-deep);
   }
 }

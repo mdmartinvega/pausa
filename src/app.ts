@@ -247,9 +247,17 @@ async function syncNow(): Promise<void> {
     if (!preferenceResult.error && preferenceResult.data) {
       const remotePrefs = preferencesFromRow(preferenceResult.data as PreferenceRow);
       const merged = mergeInterestPrefs(state.interests, remotePrefs);
-      if (merged.updatedAt !== state.interests.updatedAt || merged.decided !== state.interests.decided) {
+      const contextsChanged =
+        merged.contexts.length !== state.interests.contexts.length ||
+        merged.contexts.some((id, index) => id !== state.interests.contexts[index]);
+      if (
+        merged.updatedAt !== state.interests.updatedAt ||
+        merged.decided !== state.interests.decided ||
+        contextsChanged
+      ) {
         state.interests = merged;
         saveInterestPrefs(merged);
+        if (!state.interestsOpen) state.interestDraft = [...merged.contexts];
         if (merged.decided) state.interestsOpen = false;
         applyDailyGesture();
       }
@@ -593,6 +601,7 @@ function renderInterestsPanel(mode: "onboarding" | "edit"): string {
       <div class="chips interest-chips" role="group" aria-label="Ámbitos de tus gestos">
         ${renderInterestChips(selected)}
       </div>
+      <button class="ghost interests-reset" type="button" data-action="clear-interests">Todos los gestos (sin personalizar)</button>
     </div>
     <div class="interests-actions">
       <button class="primary" data-action="save-interests">Guardar</button>
@@ -621,7 +630,7 @@ function renderFeeling(): string {
       <div class="chips">
         ${FEELING_CHIPS.map(
           (chip) =>
-            `<button type="button" class="chip ${state.feeling?.chips.includes(chip) ? "active" : ""}" data-action="toggle-feeling" data-chip="${chip}">${chip}</button>`,
+            `<button type="button" class="chip ${state.feeling?.chips.includes(chip) ? "active" : ""}" data-action="toggle-feeling" data-chip="${chip}" aria-pressed="${Boolean(state.feeling?.chips.includes(chip))}">${chip}</button>`,
         ).join("")}
       </div>
       <label>Si quieres, añade unas palabras
@@ -1389,8 +1398,23 @@ function onClick(event: Event): void {
     };
     persistInterests(prefs);
     state.interestsOpen = false;
+    state.interestDraft = [...prefs.contexts];
     applyDailyGesture();
     track("intereses_guardados", { n: prefs.contexts.length, contextos: prefs.contexts.join(",") });
+    render();
+    return;
+  }
+  if (action === "clear-interests") {
+    const prefs: InterestPrefs = {
+      decided: true,
+      contexts: [],
+      updatedAt: new Date().toISOString(),
+    };
+    persistInterests(prefs);
+    state.interestsOpen = false;
+    state.interestDraft = [];
+    applyDailyGesture();
+    track("intereses_guardados", { n: 0, contextos: "" });
     render();
     return;
   }
@@ -1398,6 +1422,7 @@ function onClick(event: Event): void {
     persistInterests({ decided: true, contexts: [], updatedAt: new Date().toISOString() });
     state.interestsOpen = false;
     state.interestDraft = [];
+    applyDailyGesture();
     render();
     return;
   }
