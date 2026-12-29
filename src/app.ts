@@ -53,6 +53,7 @@ import {
   type PushUiState,
 } from "./lib/push";
 import type { BreathingPause, JournalEntry } from "./lib/types";
+import { preloadShareCard, requestShare, type ShareCardPayload } from "./share-card";
 
 type BreathPhase = "inhale" | "hold" | "exhale";
 
@@ -524,6 +525,7 @@ function renderFeeling(): string {
       </label>
       <div class="actions">
         <button class="primary" data-action="save-feeling">Guardar en Tu diario</button>
+        <button class="ghost" data-action="share-feeling">Compartir mi pausa</button>
         <button class="ghost" data-action="cancel-feeling">Cancelar</button>
       </div>
     </div>
@@ -693,6 +695,7 @@ function renderJournal(): string {
                               <button class="ghost" data-action="cancel-delete">Conservar</button>
                             </div>`
                           : `<div class="journal-actions">
+                              <button class="ghost" data-action="share-entry" data-id="${entry.id}">Compartir</button>
                               <button class="ghost" data-action="edit-entry" data-id="${entry.id}">Editar</button>
                               <button class="danger" data-action="ask-delete" data-id="${entry.id}">Borrar</button>
                             </div>`
@@ -748,6 +751,7 @@ function render(): void {
           <button class="primary" data-action="done">Hecho</button>
           <button class="ghost" data-action="another">Otro gesto</button>
           <button class="soft" data-action="breathe">Respirar un momento</button>
+          <button class="ghost" data-action="share-pause">Compartir mi pausa</button>
         </div>
       </section>
 
@@ -759,6 +763,29 @@ function render(): void {
     ${renderBreathing()}
   `;
   restoreAuthFocus();
+  preloadShareCard(todaySharePayload());
+}
+
+function todaySharePayload(): ShareCardPayload {
+  const gesture = state.feeling?.gesture ?? currentGesture();
+  const feeling = state.feeling?.chips.length ? state.feeling.chips.join(" · ") : undefined;
+  return {
+    dateIso: state.today,
+    gestureText: gesture.text,
+    category: gesture.category,
+    feeling,
+    isToday: true,
+  };
+}
+
+function journalSharePayload(entry: JournalEntry): ShareCardPayload {
+  return {
+    dateIso: entry.entryDate,
+    gestureText: entry.gestureText,
+    category: entry.category,
+    feeling: entry.feeling.trim() || undefined,
+    isToday: entry.entryDate === state.today,
+  };
 }
 
 function restoreAuthFocus(): void {
@@ -1083,6 +1110,16 @@ function onClick(event: Event): void {
     track("gesto_hecho", { categoria: currentGesture().category });
     state.feeling = { gesture: currentGesture(), chips: [], note: "" };
     render();
+    return;
+  }
+  if (action === "share-pause" || action === "share-feeling") {
+    void requestShare(todaySharePayload(), target);
+    return;
+  }
+  if (action === "share-entry") {
+    const entry = state.journal.find((item) => item.id === target.dataset.id);
+    if (!entry) return;
+    void requestShare(journalSharePayload(entry), target);
     return;
   }
   if (action === "another") {
