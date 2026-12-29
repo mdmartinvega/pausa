@@ -1,4 +1,4 @@
-const CACHE = "pausa-shell-v6";
+const CACHE = "pausa-shell-v7";
 const PRECACHE = [
   "/",
   "/index.html",

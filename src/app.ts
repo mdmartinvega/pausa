@@ -1,4 +1,5 @@
 import { track } from "@vercel/analytics";
+import { GESTURE_CONTEXTS, contextLabel, type GestureContextId } from "./data/contexts";
 import { FEELING_CHIPS, GESTURES, type Gesture } from "./data/gestures";
 import { playBreathCue, playSoftChime, unlockAudio } from "./lib/audio";
 import {
@@ -17,9 +18,17 @@ import { formatHeaderDate, formatJournalDate, localHHMM, localISODate } from "./
 import { SHOW_ACCOUNT_UI } from "./lib/flags";
 import {
   clearLegacyGestureOverride,
+  gestureDisplayContext,
   loadOrCreateDailyGesture,
   replaceDailyGesture,
 } from "./lib/dailyGesture";
+import {
+  interestsPrefKey,
+  loadInterestPrefs,
+  mergeInterestPrefs,
+  saveInterestPrefs,
+  type InterestPrefs,
+} from "./lib/interests";
 import { createId } from "./lib/ids";
 import {
   dismissInstall,
@@ -44,8 +53,11 @@ import {
   journalToRow,
   pauseFromRow,
   pauseToRow,
+  preferencesFromRow,
+  preferencesToRow,
   type JournalRow,
   type PauseRow,
+  type PreferenceRow,
 } from "./lib/supabase";
 import {
   disablePush,
@@ -104,6 +116,9 @@ interface AppState {
   pushState: PushUiState;
   pushMessage: string;
   pushBusy: boolean;
+  interests: InterestPrefs;
+  interestsOpen: boolean;
+  interestDraft: GestureContextId[];
 }
 
 const PRESETS = [
@@ -132,12 +147,40 @@ function currentGesture(): Gesture {
   return GESTURES.find((gesture) => gesture.id === state.gestureId) ?? GESTURES[0];
 }
 
+function preferredContexts(): GestureContextId[] {
+  return state.interests.decided ? state.interests.contexts : [];
+}
+
+function currentPrefsKey(): string {
+  return interestsPrefKey(state.interests);
+}
+
+function currentGestureContextLabel(gesture = currentGesture()): string {
+  const contextId = gestureDisplayContext(gesture, preferredContexts());
+  return contextId ? contextLabel(contextId) : "";
+}
+
 function applyDailyGesture(): void {
-  const gesture = loadOrCreateDailyGesture(state.userId, state.today);
+  const gesture = loadOrCreateDailyGesture(state.userId, state.today, preferredContexts(), currentPrefsKey());
   if (state.gestureId !== gesture.id) {
     state.feeling = null;
   }
   state.gestureId = gesture.id;
+}
+
+function persistInterests(prefs: InterestPrefs): void {
+  state.interests = prefs;
+  saveInterestPrefs(prefs);
+  void pushPreferences(prefs);
+}
+
+async function pushPreferences(prefs: InterestPrefs): Promise<void> {
+  const supabase = getSupabase();
+  if (!supabase || !state.userId || !prefs.decided) return;
+  const { error } = await supabase.from("gesture_preferences").upsert(preferencesToRow(prefs, state.userId));
+  if (error) {
+    console.error("No se pudieron sincronizar los intereses.", error);
+  }
 }
 
 function persist(): void {
@@ -191,15 +234,26 @@ async function syncNow(): Promise<void> {
   let journalRows: JournalRow[] | null = null;
   let pauseRows: PauseRow[] | null = null;
   try {
-    const [journalResult, pauseResult] = await Promise.all([
+    const [journalResult, pauseResult, preferenceResult] = await Promise.all([
       supabase.from("journal_entries").select("*").eq("user_id", userId),
       supabase.from("breathing_pauses").select("*").eq("user_id", userId),
+      supabase.from("gesture_preferences").select("*").eq("user_id", userId).maybeSingle(),
     ]);
     if (journalResult.error || pauseResult.error) {
       throw journalResult.error ?? pauseResult.error;
     }
     journalRows = (journalResult.data ?? []) as JournalRow[];
     pauseRows = (pauseResult.data ?? []) as PauseRow[];
+    if (!preferenceResult.error && preferenceResult.data) {
+      const remotePrefs = preferencesFromRow(preferenceResult.data as PreferenceRow);
+      const merged = mergeInterestPrefs(state.interests, remotePrefs);
+      if (merged.updatedAt !== state.interests.updatedAt || merged.decided !== state.interests.decided) {
+        state.interests = merged;
+        saveInterestPrefs(merged);
+        if (merged.decided) state.interestsOpen = false;
+        applyDailyGesture();
+      }
+    }
   } catch {
     state.syncMessage = "No se pudo sincronizar ahora. Tus datos siguen guardados en este dispositivo.";
     render();
@@ -244,6 +298,9 @@ async function syncRemoteData(userId: string, journalRows: JournalRow[], pauseRo
 
   await supabase.from("journal_entries").upsert(state.journal.map((entry) => journalToRow(entry, userId)));
   await supabase.from("breathing_pauses").upsert(state.pauses.map((pause) => pauseToRow(pause, userId)));
+  if (state.interests.decided) {
+    await supabase.from("gesture_preferences").upsert(preferencesToRow(state.interests, userId));
+  }
 
   const remoteJournalIds = new Set(remoteJournal.map((entry) => entry.id));
   const localJournalIds = new Set(state.journal.map((entry) => entry.id));
@@ -517,6 +574,45 @@ function renderAuth(): string {
   `;
 }
 
+function renderInterestChips(selected: GestureContextId[]): string {
+  return GESTURE_CONTEXTS.map((context) => {
+    const active = selected.includes(context.id);
+    return `<button type="button" class="chip interest-chip ${active ? "active" : ""}" data-action="toggle-interest" data-context="${context.id}" aria-pressed="${active}"><span aria-hidden="true">${context.emoji}</span> ${escapeHtml(context.label)}</button>`;
+  }).join("");
+}
+
+function renderInterestsPanel(mode: "onboarding" | "edit"): string {
+  const selected = state.interestDraft;
+  const skipLabel = mode === "onboarding" ? "Saltar" : "Cancelar";
+  const skipAction = mode === "onboarding" ? "skip-interests" : "cancel-interests";
+  return `
+    <div class="interests-panel">
+      <p class="kicker">TUS PAUSAS</p>
+      <h2>¿Dónde te apetece tener tus pausas?</h2>
+      <p class="section-copy">Elige los momentos de tu día a día. Así tus gestos se acercan más a lo que vives.</p>
+      <div class="chips interest-chips" role="group" aria-label="Ámbitos de tus gestos">
+        ${renderInterestChips(selected)}
+      </div>
+    </div>
+    <div class="interests-actions">
+      <button class="primary" data-action="save-interests">Guardar</button>
+      <button class="ghost" data-action="${skipAction}">${skipLabel}</button>
+    </div>
+  `;
+}
+
+function renderInterestsOverlay(): string {
+  if (!state.interestsOpen) return "";
+  const mode = state.interests.decided ? "edit" : "onboarding";
+  return `
+    <div class="overlay interests-overlay" role="dialog" aria-modal="true" aria-labelledby="interests-title">
+      <div class="interests-card">
+        ${renderInterestsPanel(mode).replace("<h2>", '<h2 id="interests-title">')}
+      </div>
+    </div>
+  `;
+}
+
 function renderFeeling(): string {
   if (!state.feeling) return "";
   return `
@@ -681,7 +777,7 @@ function renderJournal(): string {
                   if (state.editingId === entry.id) {
                     return `
                       <article class="journal-item">
-                        <p class="journal-meta">${escapeHtml(formatJournalDate(entry.entryDate))} · ${escapeHtml(entry.category)}</p>
+                        <p class="journal-meta">${escapeHtml(journalMeta(entry))}</p>
                         <p>${escapeHtml(entry.gestureText)}</p>
                         <label>Me sentí
                           <input type="text" data-field="edit-feeling" value="${escapeHtml(state.editFeeling)}" />
@@ -698,7 +794,7 @@ function renderJournal(): string {
                   }
                   return `
                     <article class="journal-item">
-                      <p class="journal-meta">${escapeHtml(formatJournalDate(entry.entryDate))} · ${escapeHtml(entry.category)}</p>
+                      <p class="journal-meta">${escapeHtml(journalMeta(entry))}</p>
                       <p>${escapeHtml(entry.gestureText)}</p>
                       <p class="feeling-line">Me sentí: ${escapeHtml(entry.feeling)}</p>
                       ${entry.note ? `<p class="muted">${escapeHtml(entry.note)}</p>` : ""}
@@ -744,6 +840,18 @@ function renderBreathing(): string {
   `;
 }
 
+function journalMeta(entry: JournalEntry): string {
+  const parts = [formatJournalDate(entry.entryDate), entry.category];
+  if (entry.context) parts.push(entry.context);
+  return parts.join(" · ");
+}
+
+function gestureKicker(gesture: Gesture): string {
+  const context = currentGestureContextLabel(gesture);
+  const base = `TU GESTO DE HOY · ${gesture.category.toUpperCase()}`;
+  return context ? `${base} · ${context}` : base;
+}
+
 function render(): void {
   const gesture = currentGesture();
   root.innerHTML = `
@@ -758,9 +866,10 @@ function render(): void {
       </header>
 
       <section class="card">
-        <p class="kicker">TU GESTO DE HOY · ${escapeHtml(gesture.category.toUpperCase())}</p>
+        <p class="kicker">${escapeHtml(gestureKicker(gesture))}</p>
         <p class="gesture-text">${escapeHtml(gesture.text)}</p>
         <p class="subtext">Menos de cinco minutos. Fuera de la pantalla.</p>
+        <button class="text-link" data-action="open-interests">Personalizar mis gestos</button>
         ${renderFeeling()}
         <div class="actions">
           <button class="primary" data-action="done">Hecho</button>
@@ -776,6 +885,7 @@ function render(): void {
       <footer class="footer">Sin likes, sin seguidores, sin prisa. Solo un gesto al día.</footer>
     </div>
     ${renderBreathing()}
+    ${renderInterestsOverlay()}
   `;
   restoreAuthFocus();
   preloadShareCard(todaySharePayload());
@@ -788,6 +898,7 @@ function todaySharePayload(): ShareCardPayload {
     dateIso: state.today,
     gestureText: gesture.text,
     category: gesture.category,
+    context: currentGestureContextLabel(gesture) || undefined,
     feeling,
     isToday: true,
   };
@@ -798,6 +909,7 @@ function journalSharePayload(entry: JournalEntry): ShareCardPayload {
     dateIso: entry.entryDate,
     gestureText: entry.gestureText,
     category: entry.category,
+    context: entry.context.trim() || undefined,
     feeling: entry.feeling.trim() || undefined,
     isToday: entry.entryDate === state.today,
   };
@@ -1240,9 +1352,58 @@ function onClick(event: Event): void {
   }
   if (action === "another") {
     track("otro_gesto");
-    const next = replaceDailyGesture(state.userId, state.today, currentGesture().id);
+    const next = replaceDailyGesture(
+      state.userId,
+      state.today,
+      currentGesture().id,
+      preferredContexts(),
+      currentPrefsKey(),
+    );
     state.gestureId = next.id;
     state.feeling = null;
+    render();
+    return;
+  }
+  if (action === "open-interests") {
+    state.interestDraft = [...state.interests.contexts];
+    state.interestsOpen = true;
+    render();
+    return;
+  }
+  if (action === "toggle-interest") {
+    const contextId = target.dataset.context ?? "";
+    if (!GESTURE_CONTEXTS.some((context) => context.id === contextId)) return;
+    const id = contextId as GestureContextId;
+    state.interestDraft = state.interestDraft.includes(id)
+      ? state.interestDraft.filter((item) => item !== id)
+      : [...state.interestDraft, id];
+    render();
+    return;
+  }
+  if (action === "save-interests") {
+    const now = new Date().toISOString();
+    const prefs: InterestPrefs = {
+      decided: true,
+      contexts: [...state.interestDraft],
+      updatedAt: now,
+    };
+    persistInterests(prefs);
+    state.interestsOpen = false;
+    applyDailyGesture();
+    track("intereses_guardados", { n: prefs.contexts.length, contextos: prefs.contexts.join(",") });
+    render();
+    return;
+  }
+  if (action === "skip-interests") {
+    persistInterests({ decided: true, contexts: [], updatedAt: new Date().toISOString() });
+    state.interestsOpen = false;
+    state.interestDraft = [];
+    render();
+    return;
+  }
+  if (action === "cancel-interests") {
+    state.interestsOpen = false;
+    state.interestDraft = [...state.interests.contexts];
     render();
     return;
   }
@@ -1291,6 +1452,7 @@ function onClick(event: Event): void {
       gestureText: state.feeling.gesture.text,
       feeling,
       note,
+      context: currentGestureContextLabel(state.feeling.gesture),
       createdAt: now,
       updatedAt: now,
     };
@@ -1556,7 +1718,13 @@ export function mountApp(container: HTMLElement): void {
   clearLegacyGestureOverride();
   const data = loadData();
   const today = localISODate();
-  const dailyGesture = loadOrCreateDailyGesture(null, today);
+  const interests = loadInterestPrefs();
+  const dailyGesture = loadOrCreateDailyGesture(
+    null,
+    today,
+    interests.decided ? interests.contexts : [],
+    interestsPrefKey(interests),
+  );
   state = {
     today,
     gestureId: dailyGesture.id,
@@ -1593,6 +1761,9 @@ export function mountApp(container: HTMLElement): void {
     pushState: "missing-config",
     pushMessage: "",
     pushBusy: false,
+    interests,
+    interestsOpen: !interests.decided,
+    interestDraft: [...interests.contexts],
   };
 
   const callback = readAuthCallback();

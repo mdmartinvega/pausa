@@ -185,6 +185,7 @@ button {
   font-size: 0.74rem;
   font-weight: 600;
   color: var(--terracotta);
+  line-height: 1.45;
 }
 
 .gesture-text {
@@ -207,6 +208,22 @@ button {
 
 .subtext {
   margin: 14px 0 0;
+}
+
+.text-link {
+  display: inline-block;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.9rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.text-link:hover {
+  color: var(--terracotta-deep);
 }
 
 .actions,
@@ -293,6 +310,65 @@ button {
 .chip:hover {
   border-color: var(--terracotta);
   color: var(--terracotta-deep);
+}
+
+.interest-chips {
+  margin: 4px 0 8px;
+}
+
+.interest-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+}
+
+.interests-overlay {
+  z-index: 24;
+  align-items: stretch;
+  padding-top: calc(10px + var(--safe-top));
+  padding-bottom: calc(10px + var(--safe-bottom));
+}
+
+.interests-card {
+  width: min(520px, 100%);
+  max-height: min(96dvh, 860px);
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  box-shadow: var(--shadow);
+}
+
+.interests-panel {
+  padding: 16px 16px 8px;
+  overflow: auto;
+  min-height: 0;
+}
+
+.interests-panel h2 {
+  margin-bottom: 8px;
+  font-size: clamp(1.35rem, 5.4vw, 1.7rem);
+}
+
+.interests-panel .section-copy {
+  margin-bottom: 12px;
+}
+
+.interest-chip {
+  padding: 8px 11px;
+}
+
+.interests-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 16px 16px;
+  border-top: 1px solid var(--line);
+  background: var(--paper);
 }
 
 .form-grid {
@@ -619,6 +695,12 @@ textarea {
   .pause-item {
     grid-template-columns: 1fr auto;
     align-items: center;
+  }
+
+  .interests-overlay {
+    align-items: center;
+    padding-top: calc(18px + var(--safe-top));
+    padding-bottom: calc(18px + var(--safe-bottom));
   }
 }
 
