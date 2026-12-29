@@ -96,7 +96,8 @@ export function renderPrivacyPage(state: PrivacyPageState): string {
       </ul>
       <p>En el propio dispositivo, el almacenamiento local del navegador guarda el gesto del día, el historial reciente, las preferencias, el diario, las pausas y otros datos técnicos para que Pausa funcione.</p>
       <p>La tarjeta para compartir se genera en tu dispositivo. Solo sale de ahí si tú decides compartirla.</p>
-      <p>El alojamiento está en Vercel. Vercel Web Analytics recoge datos agregados, sin cookies: páginas vistas, país, dispositivo, navegador, web de origen y algunos eventos de uso (gesto hecho por categoría, otro gesto, respirar ahora e intereses guardados). Esos eventos no incluyen tu nombre, tu email ni la nota del diario. El recuento de visitantes usa un identificador en forma de hash que se renueva cada día, así que no se te sigue de un día para otro ni entre sitios distintos.</p>
+      <p>El alojamiento está en Vercel. Vercel Web Analytics recoge datos agregados, sin cookies: páginas vistas, país, dispositivo, navegador, web de origen y algunos eventos de uso (gesto hecho por categoría, otro gesto, respirar ahora, intereses guardados, ayuda de instalación, copiar enlace y app instalada). Esos eventos no incluyen tu nombre, tu email ni la nota del diario. El recuento de visitantes usa un identificador en forma de hash que se renueva cada día, así que no se te sigue de un día para otro ni entre sitios distintos.</p>
+      <p>Además, si Supabase está disponible, Pausa guarda en su propio servidor un registro anónimo de llegadas y de esos mismos eventos de uso. De cada llegada se anota el canal de la visita (por ejemplo Instagram, Facebook o un enlace compartido), el tipo de enlace, la campaña si viene en la URL, solo el dominio de la web de origen, si la app está abierta como instalada y la fecha. De cada evento se anota el tipo, algunos detalles cortos como la categoría del gesto y la fecha. Si ya existe la sesión anónima, puede quedar asociado su identificador interno. No se guarda la IP, ni el email, ni el texto del diario. La app no puede leer esos registros: solo sirven para saber, de forma agregada, de dónde llega cada visita y qué se usa.</p>
       <p>Hay código de inicio de sesión con email, pero ahora mismo está oculto. Si en el futuro se activan cuentas con email, actualizaremos esta política.</p>
       <p>No hay publicidad, ni venta o cesión de datos, ni perfiles comerciales.</p>
 
@@ -104,7 +105,7 @@ export function renderPrivacyPage(state: PrivacyPageState): string {
       <ul>
         <li>Para prestarte Pausa —diario, pausas, intereses y sincronización— la base es la ejecución del servicio que nos pides al usar la app.</li>
         <li>Para los avisos push, la base es tu consentimiento. Puedes retirarlo cuando quieras desde los ajustes del móvil o desactivando los avisos en Pausa.</li>
-        <li>Para las analíticas agregadas, la base es el interés legítimo de entender, de forma anónima, si la app se usa y qué partes ayudan más.</li>
+        <li>Para las analíticas agregadas, las llegadas por canal y los eventos de uso, la base es el interés legítimo de entender, de forma anónima, si la app se usa, de dónde llega cada visita y qué partes ayudan más.</li>
       </ul>
 
       <h2>Quién nos ayuda a prestar el servicio</h2>
@@ -118,6 +119,7 @@ export function renderPrivacyPage(state: PrivacyPageState): string {
 
       <h2>Cuánto tiempo se conservan</h2>
       <p>Mientras uses Pausa. Si borras la app o los datos del navegador, se pierde el acceso a la sesión anónima de ese dispositivo. También puedes borrar tus datos cuando quieras, aquí o escribiendo a ${ownerEmailLink()}.</p>
+      <p>Los registros anónimos de llegadas y de eventos de uso se conservan para comparar canales y uso a lo largo del tiempo. No incluyen el diario ni las notas. Si pides que se borren y podemos asociarlos a tu sesión anónima, lo haremos.</p>
 
       <h2>Tus derechos</h2>
       <p>Puedes pedir acceso, rectificación, supresión, oposición, limitación y portabilidad. Escríbenos a ${ownerEmailLink()} y te responderemos.</p>

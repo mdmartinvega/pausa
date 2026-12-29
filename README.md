@@ -19,9 +19,10 @@ La app abre en `http://localhost:5173` y funciona aunque no existan variables de
 2. Abre **SQL Editor**.
 3. Pega y ejecuta [`supabase/migrations/20261223000000_initial_pausa_schema.sql`](supabase/migrations/20261223000000_initial_pausa_schema.sql).
 4. Después pega y ejecuta [`supabase/migrations/20261223210000_push_subscriptions.sql`](supabase/migrations/20261223210000_push_subscriptions.sql).
-5. Por último pega y ejecuta [`supabase/migrations/20261229120000_gesture_contexts_preferences.sql`](supabase/migrations/20261229120000_gesture_contexts_preferences.sql).
+5. Después pega y ejecuta [`supabase/migrations/20261229120000_gesture_contexts_preferences.sql`](supabase/migrations/20261229120000_gesture_contexts_preferences.sql).
+6. Por último pega y ejecuta [`supabase/migrations/20261229193000_visit_arrivals_and_usage_events.sql`](supabase/migrations/20261229193000_visit_arrivals_and_usage_events.sql).
 
-El primer archivo crea `public.journal_entries` y `public.breathing_pauses`. El segundo añade `public.push_subscriptions`, la columna `last_notified_date` y las políticas RLS para que cada persona gestione solo sus avisos. El tercero añade la columna opcional `journal_entries.context` y la tabla `public.gesture_preferences`, con RLS estricto `(select auth.uid()) = user_id`.
+El primer archivo crea `public.journal_entries` y `public.breathing_pauses`. El segundo añade `public.push_subscriptions`, la columna `last_notified_date` y las políticas RLS para que cada persona gestione solo sus avisos. El tercero añade la columna opcional `journal_entries.context` y la tabla `public.gesture_preferences`, con RLS estricto `(select auth.uid()) = user_id`. El cuarto crea `public.visit_arrivals` y `public.usage_events`: la app solo puede insertar llegadas y eventos anónimos; no puede leerlos.
 
 Las políticas actuales usan el rol `authenticated` y `(select auth.uid()) = user_id`. Los usuarios anónimos de Supabase también tienen el rol `authenticated`, así que no hace falta otra migración.
 
@@ -105,6 +106,7 @@ En iPhone, los avisos con la app cerrada solo funcionan si Pausa está añadida 
 - Guía de respiración de un minuto.
 - Tarjeta para compartir el gesto del día (historia 1080×1920 o cuadrada 1080×1080), generada en el dispositivo y lista para Instagram o WhatsApp.
 - Modo local con `localStorage` y sincronización con una sesión anónima de Supabase, incluidos los intereses de los gestos cuando existe la tabla `gesture_preferences`. La interfaz de entrar, crear cuenta, código al correo y cerrar sesión está oculta; se puede volver a mostrar con `SHOW_ACCOUNT_UI` en `src/lib/flags.ts` o con `VITE_SHOW_LOGIN=true`.
+- Registro anónimo en Supabase de las llegadas con UTM o referrer externo, y de los eventos de uso que también se envían a Vercel Analytics. Los parámetros UTM se limpian de la barra de direcciones después de leerlos.
 - Manifest, iconos, service worker y aviso de instalación para Android e iOS. Si alguien llega desde Instagram, Facebook u otro navegador integrado, Pausa explica cómo abrirla en Safari o Chrome; en el navegador normal muestra cómo añadirla a la pantalla de inicio.
 - Política de privacidad en `/privacidad` y aviso legal en `/aviso-legal`. El nombre y el email del titular están en `src/lib/legal.ts`.
 
