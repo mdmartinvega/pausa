@@ -1,4 +1,4 @@
-const CACHE = "pausa-shell-v5";
+const CACHE = "pausa-shell-v6";
 const PRECACHE = [
   "/",
   "/index.html",
@@ -44,6 +44,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/")) return;
+  if (url.pathname.startsWith("/_vercel/insights")) return;
 
   if (isAppShellNavigation(request, url)) {
     event.respondWith(

@@ -1,3 +1,4 @@
+import { track } from "@vercel/analytics";
 import { FEELING_CHIPS, GESTURES, type Gesture } from "./data/gestures";
 import { playBreathCue, playSoftChime, unlockAudio } from "./lib/audio";
 import {
@@ -300,6 +301,7 @@ function stopBreathing(): void {
 }
 
 function startBreathing(): void {
+  track("respirar_ahora");
   void unlockAudio();
   state.breathingOpen = true;
   state.breathSeconds = 60;
@@ -1105,6 +1107,7 @@ function onClick(event: Event): void {
   void unlockAudio();
 
   if (action === "done") {
+    track("gesto_hecho", { categoria: currentGesture().category });
     state.feeling = { gesture: currentGesture(), chips: [], note: "" };
     render();
     return;
@@ -1120,6 +1123,7 @@ function onClick(event: Event): void {
     return;
   }
   if (action === "another") {
+    track("otro_gesto");
     const next = replaceDailyGesture(state.userId, state.today, currentGesture().id);
     state.gestureId = next.id;
     state.feeling = null;
