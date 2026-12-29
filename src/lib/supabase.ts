@@ -1,4 +1,6 @@
 import { createClient, type Session, type SupabaseClient, type User } from "@supabase/supabase-js";
+import { sanitizeContextIds } from "../data/contexts";
+import type { InterestPrefs } from "./interests";
 import type { BreathingPause, JournalEntry } from "./types";
 
 export interface JournalRow {
@@ -10,6 +12,15 @@ export interface JournalRow {
   gesture_text: string;
   feeling: string;
   note: string | null;
+  context?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PreferenceRow {
+  user_id: string;
+  contexts: string[] | null;
+  decided: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -68,8 +79,27 @@ export function journalFromRow(row: JournalRow): JournalEntry {
     gestureText: row.gesture_text,
     feeling: row.feeling,
     note: row.note ?? "",
+    context: row.context ?? "",
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+  };
+}
+
+export function preferencesFromRow(row: PreferenceRow): InterestPrefs {
+  return {
+    decided: row.decided === true,
+    contexts: sanitizeContextIds(row.contexts),
+    updatedAt: row.updated_at,
+  };
+}
+
+export function preferencesToRow(prefs: InterestPrefs, userId: string): PreferenceRow {
+  return {
+    user_id: userId,
+    contexts: prefs.contexts,
+    decided: prefs.decided,
+    created_at: prefs.updatedAt || new Date().toISOString(),
+    updated_at: prefs.updatedAt || new Date().toISOString(),
   };
 }
 
@@ -94,6 +124,7 @@ export function journalToRow(entry: JournalEntry, userId: string): JournalRow {
     gesture_text: entry.gestureText,
     feeling: entry.feeling,
     note: entry.note || null,
+    context: entry.context || null,
     created_at: entry.createdAt,
     updated_at: entry.updatedAt,
   };

@@ -20,10 +20,17 @@ function writeJSON(key: string, value: unknown): void {
   localStorage.setItem(key, JSON.stringify(value));
 }
 
+function normalizeJournalEntry(entry: JournalEntry): JournalEntry {
+  return {
+    ...entry,
+    context: typeof entry.context === "string" ? entry.context : "",
+  };
+}
+
 export function loadData(): AppData {
   const data = readJSON<AppData>(DATA_KEY, { journal: [], pauses: [] });
   return {
-    journal: Array.isArray(data.journal) ? data.journal : [],
+    journal: Array.isArray(data.journal) ? data.journal.map(normalizeJournalEntry) : [],
     pauses: Array.isArray(data.pauses) ? data.pauses : [],
   };
 }

@@ -6,6 +6,7 @@ export interface ShareCardPayload {
   dateIso: string;
   gestureText: string;
   category: string;
+  context?: string;
   feeling?: string;
   isToday?: boolean;
 }
@@ -54,6 +55,7 @@ function payloadKey(payload: ShareCardPayload, format: ShareCardFormat): string 
     format,
     payload.dateIso,
     payload.category,
+    payload.context ?? "",
     payload.gestureText,
     payload.feeling ?? "",
     payload.isToday === false ? "past" : "today",
@@ -81,7 +83,9 @@ export function shareMessage(payload: ShareCardPayload): string {
 function cardAltText(payload: ShareCardPayload): string {
   const feeling = payload.feeling?.trim();
   const feelingPart = feeling ? ` Me sentí: ${feeling}.` : "";
-  return `Tarjeta de Pausa. ${pauseLead(payload).replace("…", "")} ${payload.gestureText}. Categoría: ${payload.category}.${feelingPart}`;
+  const context = payload.context?.trim();
+  const contextPart = context ? ` Contexto: ${context}.` : "";
+  return `Tarjeta de Pausa. ${pauseLead(payload).replace("…", "")} ${payload.gestureText}. Categoría: ${payload.category}.${contextPart}${feelingPart}`;
 }
 
 function filenameFor(payload: ShareCardPayload, format: ShareCardFormat): string {
@@ -239,6 +243,7 @@ function drawCard(ctx: CanvasRenderingContext2D, payload: ShareCardPayload, form
   const dateLabel = formatJournalDate(payload.dateIso);
   const feeling = payload.feeling?.trim() ?? "";
   const category = payload.category.trim() || "Gesto";
+  const context = payload.context?.trim() ?? "";
 
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
@@ -295,6 +300,7 @@ function drawCard(ctx: CanvasRenderingContext2D, payload: ShareCardPayload, form
   const leadGap = story ? 78 : 64;
   const gestureGap = story ? 78 : 60;
   const categoryGap = story ? 42 : 28;
+  const contextGap = context ? (story ? 36 : 28) : 0;
   const feelingGap = story ? 58 : 44;
   const pillH = story ? 56 : 48;
   const middleHeight =
@@ -303,6 +309,7 @@ function drawCard(ctx: CanvasRenderingContext2D, payload: ShareCardPayload, form
     gestureFit.lines.length * gestureFit.lineHeight +
     categoryGap +
     pillH +
+    contextGap +
     (feelingFit ? feelingGap + feelingFit.lines.length * feelingFit.lineHeight : 0);
 
   const footerY = cardY + cardH - (story ? 108 : 86);
@@ -337,8 +344,17 @@ function drawCard(ctx: CanvasRenderingContext2D, payload: ShareCardPayload, form
   ctx.fillText(category, centerX, pillY + pillH / 2 + 1);
   ctx.textBaseline = "alphabetic";
 
+  if (context) {
+    y = pillY + pillH + (story ? 34 : 26);
+    ctx.fillStyle = COLORS.muted;
+    ctx.font = story ? '400 26px Inter, "Segoe UI", sans-serif' : '400 22px Inter, "Segoe UI", sans-serif';
+    ctx.letterSpacing = "0.02em";
+    ctx.fillText(context, centerX, y);
+    ctx.letterSpacing = "0px";
+  }
+
   if (feelingFit) {
-    y = pillY + pillH + feelingGap;
+    y = (context ? y : pillY + pillH) + feelingGap;
     ctx.fillStyle = COLORS.muted;
     ctx.font = `italic 400 ${feelingFit.size}px "Noto Serif", Georgia, serif`;
     ctx.letterSpacing = "0.015em";

@@ -6,6 +6,7 @@ export interface JournalEntry {
   gestureText: string;
   feeling: string;
   note: string;
+  context: string;
   createdAt: string;
   updatedAt: string;
 }
