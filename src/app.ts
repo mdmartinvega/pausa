@@ -945,6 +945,7 @@ function render(): void {
           <button class="primary" data-action="done">Hecho</button>
           <button class="ghost" data-action="another">Otro gesto</button>
           <button class="soft" data-action="breathe">Respirar un momento</button>
+          <button class="ghost" data-action="share-pause">Compartir mi pausa</button>
         </div>`
         }
       </section>
@@ -1457,7 +1458,7 @@ function onClick(event: Event): void {
     render();
     return;
   }
-  if (action === "share-feeling") {
+  if (action === "share-pause" || action === "share-feeling") {
     void requestShare(todaySharePayload(), target);
     return;
   }
